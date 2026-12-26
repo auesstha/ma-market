@@ -51,9 +51,10 @@ export default {
     // All other requests → static SPA assets
     const assetRes = await env.ASSETS.fetch(request)
 
-    // If asset not found, serve the SPA shell (client-side routing).
-    // Use a clean GET request — no cache headers — to always get the full HTML body.
-    if (assetRes.status === 404) {
+    // SPA fallback: only for navigation requests (no file extension).
+    // Never intercept JS/CSS/image/font requests — let them 404 naturally.
+    const isNavigation = !url.pathname.match(/\.[a-zA-Z0-9]+$/)
+    if (assetRes.status === 404 && isNavigation) {
       const spaRes = await env.ASSETS.fetch(
         new Request(new URL('/client/index.html', url.origin).toString(), {
           method: 'GET',
