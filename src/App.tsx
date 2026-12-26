@@ -35,6 +35,9 @@ import DocumentCenter from './pages/admin/DocumentCenter'
 import SalesReturnForm from './pages/entry/SalesReturnForm'
 import ReturnsList from './pages/returns/ReturnsList'
 import DailyStatement from './pages/reports/DailyStatement'
+import ChequeRegister from './pages/cheques/ChequeRegister'
+import ChequeReceive from './pages/cheques/ChequeReceive'
+import ChequeDetail from './pages/cheques/ChequeDetail'
 import AuditLog from './pages/admin/AuditLog'
 import ApprovalCenter from './pages/admin/ApprovalCenter'
 import IntegrityCheck from './pages/admin/IntegrityCheck'
@@ -94,6 +97,9 @@ export default function App() {
           <Route path="/stock/pending-rates"    element={<ProtectedRoute><ModuleRoute modules="cashbook"><PendingRatesList /></ModuleRoute></ProtectedRoute>} />
           <Route path="/reports/assets"         element={<ProtectedRoute><ModuleRoute modules="assets"><AssetRegister /></ModuleRoute></ProtectedRoute>} />
           <Route path="/reports/daily-statement" element={<ProtectedRoute><ModuleRoute modules="customers"><DailyStatement /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/cheques"              element={<ProtectedRoute><ModuleRoute modules="customers"><ChequeRegister /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/cheques/receive"      element={<ProtectedRoute><ModuleRoute modules="customers"><ChequeReceive /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/cheques/:id"          element={<ProtectedRoute><ModuleRoute modules="customers"><ChequeDetail /></ModuleRoute></ProtectedRoute>} />
 
           {/* Admin */}
           <Route path="/admin/approvals"    element={<AdminRoute><ApprovalCenter /></AdminRoute>} />

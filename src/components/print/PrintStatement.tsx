@@ -38,6 +38,24 @@ export interface SummaryItem {
   highlight?: boolean
 }
 
+export interface BrandConfig {
+  primary?: string    // e.g. 'টানেল ব্রান্ড'
+  secondary?: string  // e.g. 'তলোয়ার মার্কা'
+  address?: string
+  phone?: string
+  footer?: string
+  showSig?: boolean
+}
+
+export const DEFAULT_BRAND: BrandConfig = {
+  primary:   'টানেল ব্রান্ড',
+  secondary: 'তলোয়ার মার্কা',
+  address:   '',
+  phone:     '',
+  footer:    'এই বিবৃতি MA Market সিস্টেম থেকে তৈরি।',
+  showSig:   true,
+}
+
 interface Props {
   title: string
   partyName: string
@@ -48,13 +66,16 @@ interface Props {
   columns: PrintColumn[]
   rows: PrintRow[]
   footerCells?: (string | null | undefined)[]
+  brand?: BrandConfig
 }
 
 export default function PrintStatement({
   title, partyName, partyPhone, partyAddress, printedBy,
   summaryItems, columns, rows, footerCells,
+  brand = DEFAULT_BRAND,
 }: Props) {
   const today = new Date().toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' })
+  const b = { ...DEFAULT_BRAND, ...brand }
 
   return (
     <div id="print-area" style={{ display: 'none' }}>
@@ -62,7 +83,10 @@ export default function PrintStatement({
       <div className="print-header">
         <div className="print-header-top">
           <div>
-            <div className="print-company">MA MARKET</div>
+            <div className="print-company">{b.primary}</div>
+            {b.secondary && <div style={{ fontSize: '11pt', fontWeight: 700, color: '#1e3a5f', marginBottom: 2 }}>{b.secondary}</div>}
+            {b.address && <div style={{ fontSize: '8pt', color: '#555' }}>{b.address}</div>}
+            {b.phone   && <div style={{ fontSize: '8pt', color: '#555' }}>📞 {b.phone}</div>}
             <div className="print-subtitle">{title}</div>
           </div>
           <div className="print-meta-right">
@@ -145,17 +169,18 @@ export default function PrintStatement({
         )}
       </table>
 
-      {/* ── Signature block ── */}
-      <div className="print-sig-block">
-        <div className="print-sig-line">
-          <div className="print-sig-box">প্রস্তুতকারীর স্বাক্ষর</div>
-          <div className="print-sig-box">অনুমোদনকারীর স্বাক্ষর</div>
-          <div className="print-sig-box">প্রাপকের স্বাক্ষর</div>
+      {b.showSig !== false && (
+        <div className="print-sig-block">
+          <div className="print-sig-line">
+            <div className="print-sig-box">প্রস্তুতকারীর স্বাক্ষর</div>
+            <div className="print-sig-box">অনুমোদনকারীর স্বাক্ষর</div>
+            <div className="print-sig-box">প্রাপকের স্বাক্ষর</div>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="print-footer-note">
-        এই স্টেটমেন্ট MA Market সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি করা হয়েছে।
+        {b.footer ?? 'এই বিবৃতি MA Market সিস্টেম থেকে তৈরি।'}
       </div>
     </div>
   )

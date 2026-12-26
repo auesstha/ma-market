@@ -6,6 +6,7 @@ import { formatBDT } from '../../utils/formatBDT'
 import { exportToExcel } from '../../utils/exportUtils'
 import PrintStatement from '../../components/print/PrintStatement'
 import EvidenceViewer from '../../components/evidence/EvidenceViewer'
+import CustomerView from '../../components/customer/CustomerView'
 import type { PrintColumn, PrintRow, SummaryItem } from '../../components/print/PrintStatement'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -147,8 +148,14 @@ export default function CustomerDetail() {
   const [selectedProducts,  setSelectedProducts]  = useState<string[]>([])  // empty = all
   const [showFilterPanel,   setShowFilterPanel]   = useState(false)
   const [showPrintDialog,   setShowPrintDialog]   = useState(false)
+  const [showCustomerView,  setShowCustomerView]  = useState(false)
   const [checkedIds,        setCheckedIds]        = useState<Set<string>>(new Set())
   const [selectMode,        setSelectMode]        = useState(false)
+
+  // ── Cheque summary for this shop ──────────────────────────────────────────
+  const [chequeSummary, setChequeSummary] = useState<{
+    pending: number; overdue: number; upcoming: number; count: number
+  } | null>(null)
 
   const fetchData = useCallback(async () => {
     if (!id) return
@@ -200,6 +207,23 @@ export default function CustomerDetail() {
   }, [id])
 
   useEffect(() => { fetchData() }, [fetchData])
+
+  // ── Load cheque summary for this shop ────────────────────────────────────
+  useEffect(() => {
+    if (!id) return
+    supabase.from('v_cheques').select('amount,status,is_overdue,is_upcoming').eq('party_id', id)
+      .in('status', ['received','deposited'])
+      .then(({ data }) => {
+        if (!data) return
+        const rows = data as { amount: number; status: string; is_overdue: boolean; is_upcoming: boolean }[]
+        setChequeSummary({
+          pending:  rows.reduce((s, r) => s + r.amount, 0),
+          overdue:  rows.filter(r => r.is_overdue).reduce((s, r) => s + r.amount, 0),
+          upcoming: rows.filter(r => r.is_upcoming).reduce((s, r) => s + r.amount, 0),
+          count:    rows.length,
+        })
+      })
+  }, [id])
 
   // ── Running balance (full history) ──────────────────────────────────────────
   const rowsWithBalance = useMemo(() => {
@@ -397,6 +421,17 @@ export default function CustomerDetail() {
             </div>
             {!loading && (
               <div className="flex items-center gap-1.5">
+                {/* Customer View */}
+                <button
+                  onClick={() => setShowCustomerView(true)}
+                  className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center active:bg-white/30 flex-shrink-0"
+                  title="দোকানদারকে দেখান"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </button>
                 {/* Excel export */}
                 <button
                   onClick={handleExcelExport}
@@ -665,6 +700,44 @@ export default function CustomerDetail() {
 
         ) : (
           <>
+            {/* Pending cheque summary */}
+            {chequeSummary && chequeSummary.count > 0 && (
+              <button
+                className="w-full text-left bg-indigo-50 rounded-2xl border border-indigo-200 px-4 py-3"
+                onClick={() => navigate(`/cheques?customer=${id}`)}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-black text-indigo-700">📋 পেন্ডিং চেক ({chequeSummary.count}টি)</p>
+                  <svg className="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </div>
+                <div className="flex gap-3 flex-wrap">
+                  <div>
+                    <p className="text-[10px] text-indigo-400">মোট পেন্ডিং</p>
+                    <p className="text-sm font-black text-indigo-700">{formatBDT(chequeSummary.pending)}</p>
+                  </div>
+                  {chequeSummary.overdue > 0 && (
+                    <div>
+                      <p className="text-[10px] text-red-400">মেয়াদ পার</p>
+                      <p className="text-sm font-black text-red-600">{formatBDT(chequeSummary.overdue)}</p>
+                    </div>
+                  )}
+                  {chequeSummary.upcoming > 0 && (
+                    <div>
+                      <p className="text-[10px] text-amber-400">আসছে (৭ দিন)</p>
+                      <p className="text-sm font-black text-amber-600">{formatBDT(chequeSummary.upcoming)}</p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-[10px] text-green-500">ক্লিয়ার হলে বকেয়া</p>
+                    <p className="text-sm font-black text-green-700">{formatBDT(Math.max(0, balance - chequeSummary.pending))}</p>
+                    <p className="text-[10px] text-green-400">প্রজেকশন (প্রকৃত নয়)</p>
+                  </div>
+                </div>
+              </button>
+            )}
+
             {/* Opening balance card for date range */}
             {hasDateFilter && openingBalanceForRange !== null && !hasProductFilter && (
               <div className="bg-gray-50 rounded-2xl border border-gray-200 px-4 py-3 flex items-center justify-between">
@@ -921,6 +994,17 @@ export default function CustomerDetail() {
           </>
         )}
       </div>
+
+      {/* ── Customer View overlay ── */}
+      {showCustomerView && party && (
+        <CustomerView
+          party={party}
+          saleRows={filteredRows.filter(r => r.entry_type === 'sale')}
+          details={details}
+          activeDates={activeDates}
+          onClose={() => setShowCustomerView(false)}
+        />
+      )}
 
       {/* ── Print Dialog ── */}
       {showPrintDialog && (
