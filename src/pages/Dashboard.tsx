@@ -6,26 +6,31 @@ import { supabase } from '../supabase'
 import { formatBDT } from '../utils/formatBDT'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-interface DashData {
-  cash_in_hand: number
-  bank_total: number
-  today_sales: number
-  today_collections: number
-  today_expenses: number
-  today_production_kg: number
-  pending_rate_count: number
-  pending_approval_count: number
-  kg_at_bhatti: number
-  wire_stock_value: number
-  raw_stock_value: number
-  receivables_total: number
-  payables_total: number
-  pl_net_profit_mtd: number
-  integrity_issue_count: number
-  total_wire_kg: number
+
+interface MarketDaily {
+  report_date:                 string
+  opening_receivables:         number
+  opening_advances:            number
+  gross_sales:                 number
+  invoice_discounts:           number
+  net_sales:                   number
+  today_returns:               number
+  collections_new_invoices:    number
+  collections_previous:        number
+  unallocated_advances_recv:   number
+  collections_total:           number
+  new_invoice_outstanding:     number
+  net_receivable_movement:     number
+  closing_receivables:         number
+  closing_advances:            number
+  shops_supplied:              number
+  shops_paying:                number
+  invoices_today:              number
 }
 
 interface CashAccount { name: string; type: string; balance: number }
+
+type DateFilter = 'today' | 'yesterday' | 'custom'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function dhakaDateFull() {
@@ -33,17 +38,17 @@ function dhakaDateFull() {
     timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   })
 }
-
 function dhakaTime() {
   return new Date().toLocaleTimeString('bn-BD', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' })
 }
-
+function todayDhaka() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })
+}
 function greeting(name: string) {
   const h = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' })).getHours()
   const prefix = h < 12 ? 'সুপ্রভাত' : h < 17 ? 'শুভ অপরাহ্ন' : 'শুভ সন্ধ্যা'
   return `${prefix}, ${name}`
 }
-
 function roleBn(role: string) {
   if (role === 'super_admin') return 'সুপার অ্যাডমিন'
   if (role === 'admin') return 'অ্যাডমিন'
@@ -58,26 +63,11 @@ function ChevronRight() {
     </svg>
   )
 }
-
 function SkeletonAmt() {
   return <div className="h-5 w-20 bg-white/20 rounded animate-pulse" />
 }
-
 function SkeletonAmtGray() {
   return <div className="h-5 w-20 bg-gray-100 rounded animate-pulse" />
-}
-
-interface StatCardProps {
-  label: string; value: React.ReactNode; onClick?: () => void; accent?: string; sub?: string
-}
-function StatCard({ label, value, onClick, accent = 'text-gray-800', sub }: StatCardProps) {
-  return (
-    <button onClick={onClick} className="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 press text-left w-full">
-      <p className="text-[11px] text-gray-400 mb-1 leading-tight">{label}</p>
-      <div className={`text-sm font-bold ${accent}`}>{value}</div>
-      {sub && <p className="text-[10px] text-gray-400 mt-0.5">{sub}</p>}
-    </button>
-  )
 }
 
 interface AlertProps {
@@ -119,17 +109,31 @@ function NavRow({ icon, label, sub, onClick, iconBg = 'bg-gray-100' }: NavRowPro
 export default function Dashboard() {
   const { profile, signOut, hasPermission, hasAnyPermission, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
-  const firstName    = (profile?.full_name ?? profile?.email ?? '').split(' ')[0]
+  const firstName = (profile?.full_name ?? profile?.email ?? '').split(' ')[0]
 
-  const [dash, setDash]           = useState<DashData | null>(null)
-  const [cashAccts, setCashAccts] = useState<CashAccount[]>([])
-  const [pendingRateCount, setPendingRateCount] = useState<number | null>(null)
+  const [marketDaily,  setMarketDaily]  = useState<MarketDaily | null>(null)
+  const [cashAccts,    setCashAccts]    = useState<CashAccount[]>([])
+  const [pendingRateCount,  setPendingRateCount]  = useState<number | null>(null)
   const [pendingOrderCount, setPendingOrderCount] = useState<number | null>(null)
-  const [myTaskCount, setMyTaskCount] = useState<number | null>(null)
-  const [loading, setLoading]     = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [myTaskCount,  setMyTaskCount]  = useState<number | null>(null)
+  const [loading,      setLoading]      = useState(true)
+  const [loadError,    setLoadError]    = useState<string | null>(null)
   const [lastRefreshed, setLastRefreshed] = useState<string | null>(null)
-  const [openSections, setOpenSections]   = useState<Set<string>>(new Set(['finance','ops','actions']))
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set(['market','finance','actions']))
+
+  // ── Date filter ─────────────────────────────────────────────────────────────
+  const [dateFilter,  setDateFilter]  = useState<DateFilter>('today')
+  const [customDate,  setCustomDate]  = useState('')
+
+  function getQueryDate(): string | null {
+    if (dateFilter === 'today') return null  // fn default = today (Asia/Dhaka)
+    if (dateFilter === 'yesterday') {
+      const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }))
+      d.setDate(d.getDate() - 1)
+      return d.toLocaleDateString('en-CA')
+    }
+    return customDate || null
+  }
 
   function toggleSection(id: string) {
     setOpenSections(prev => {
@@ -146,30 +150,28 @@ export default function Dashboard() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       function q(builder: any): Promise<unknown> { return Promise.resolve(builder) }
 
-      const queries: Promise<unknown>[] = [
-        q(supabase.from('v_dashboard').select('*').maybeSingle()),
-        q(supabase.from('v_cash_position').select('name,type,balance').order('type')),
-        q(supabase.from('v_pending_rates').select('id', { count: 'exact', head: true })),
-        q(supabase.from('v_customer_summary').select('balance').gt('balance', 0)),
+      const qDate = getQueryDate()
+      const rpcArgs = qDate ? { p_date: qDate } : {}
+
+      const queries = [
+        q(supabase.rpc('fn_market_daily', rpcArgs)),                                      // 0 market daily
+        q(supabase.from('v_cash_position').select('name,type,balance').order('type')),    // 1 cash
+        q(supabase.from('v_pending_rates').select('id', { count: 'exact', head: true })), // 2 pending rates
       ]
 
       if (hasAnyPermission('customers')) {
         queries.push(q(supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending')))
       }
-
       if (profile?.id) {
-        queries.push(q(
-          supabase.from('tasks').select('id', { count: 'exact', head: true })
-            .eq('assigned_to', profile.id).eq('status', 'pending')
-        ))
+        queries.push(q(supabase.from('tasks').select('id', { count: 'exact', head: true })
+          .eq('assigned_to', profile.id).eq('status', 'pending')))
       }
 
       const results = await Promise.allSettled(queries)
 
-      const dashRes  = results[0] as PromiseSettledResult<{ data: Record<string, unknown> | null; error: Error | null }>
-      const cashRes  = results[1] as PromiseSettledResult<{ data: CashAccount[] | null; error: Error | null }>
-      const rateRes  = results[2] as PromiseSettledResult<{ count: number | null; error: Error | null }>
-      const custRes  = results[3] as PromiseSettledResult<{ data: { balance: number }[] | null }>
+      const mktRes  = results[0] as PromiseSettledResult<{ data: MarketDaily[] | null; error: Error | null }>
+      const cashRes = results[1] as PromiseSettledResult<{ data: CashAccount[] | null; error: Error | null }>
+      const rateRes = results[2] as PromiseSettledResult<{ count: number | null; error: Error | null }>
 
       // Cash accounts
       if (cashRes.status === 'fulfilled' && cashRes.value.data) {
@@ -181,49 +183,48 @@ export default function Dashboard() {
         setPendingRateCount(rateRes.value.count ?? 0)
       }
 
-      // Pending orders
-      if (results[4]?.status === 'fulfilled') {
-        const r = results[4] as PromiseSettledResult<{ count: number | null }>
+      // Orders (index 3 if customers permission exists)
+      if (results[3]?.status === 'fulfilled') {
+        const r = results[3] as PromiseSettledResult<{ count: number | null }>
         if (r.status === 'fulfilled') setPendingOrderCount(r.value.count ?? 0)
       }
 
-      // My tasks
-      const taskResult = results[profile?.id ? 5 : 4]
+      // Tasks (index 4 or 3 depending on orders)
+      const taskIdx = hasAnyPermission('customers') ? 4 : 3
+      const taskResult = results[taskIdx]
       if (taskResult?.status === 'fulfilled') {
         const r = taskResult as PromiseSettledResult<{ count: number | null }>
         if (r.status === 'fulfilled') setMyTaskCount(r.value.count ?? 0)
       }
 
-      // Check dashboard error
-      if (dashRes.status === 'fulfilled' && dashRes.value.error) {
-        setLoadError(dashRes.value.error.message ?? 'ড্যাশবোর্ড লোড ব্যর্থ')
-        setLoading(false)
-        return
-      }
-
-      const custData    = custRes.status === 'fulfilled' ? (custRes.value.data ?? []) : []
-      const receivables = custData.reduce((s, r) => s + Number(r.balance ?? 0), 0)
-
-      const d = dashRes.status === 'fulfilled' ? dashRes.value.data : null
-      if (d) {
-        setDash({
-          cash_in_hand:          Number(d.cash_in_hand            ?? 0),
-          bank_total:            Number(d.bank_balance            ?? d.bank_total              ?? 0),
-          today_sales:           Number(d.today_sales_amount      ?? d.today_sales             ?? 0),
-          today_collections:     Number(d.today_collections       ?? 0),
-          today_expenses:        Number(d.today_expenses          ?? 0),
-          today_production_kg:   0,
-          pending_rate_count:    Number(d.pending_rate_count      ?? 0),
-          pending_approval_count:Number(d.pending_approval_count  ?? 0),
-          kg_at_bhatti:          0,
-          wire_stock_value:      0,
-          raw_stock_value:       0,
-          receivables_total:     receivables,
-          payables_total:        0,
-          pl_net_profit_mtd:     Number(d.monthly_profit          ?? d.pl_net_profit_mtd       ?? 0),
-          integrity_issue_count: Number(d.integrity_issue_count   ?? 0),
-          total_wire_kg:         0,
-        })
+      // Market daily
+      if (mktRes.status === 'fulfilled' && !mktRes.value.error) {
+        const rows = mktRes.value.data
+        if (rows && rows.length > 0) {
+          const d = rows[0]
+          setMarketDaily({
+            report_date:               d.report_date,
+            opening_receivables:       Number(d.opening_receivables       ?? 0),
+            opening_advances:          Number(d.opening_advances          ?? 0),
+            gross_sales:               Number(d.gross_sales               ?? 0),
+            invoice_discounts:         Number(d.invoice_discounts         ?? 0),
+            net_sales:                 Number(d.net_sales                 ?? 0),
+            today_returns:             Number(d.today_returns             ?? 0),
+            collections_new_invoices:  Number(d.collections_new_invoices  ?? 0),
+            collections_previous:      Number(d.collections_previous      ?? 0),
+            unallocated_advances_recv: Number(d.unallocated_advances_recv ?? 0),
+            collections_total:         Number(d.collections_total         ?? 0),
+            new_invoice_outstanding:   Number(d.new_invoice_outstanding   ?? 0),
+            net_receivable_movement:   Number(d.net_receivable_movement   ?? 0),
+            closing_receivables:       Number(d.closing_receivables       ?? 0),
+            closing_advances:          Number(d.closing_advances          ?? 0),
+            shops_supplied:            Number(d.shops_supplied            ?? 0),
+            shops_paying:              Number(d.shops_paying              ?? 0),
+            invoices_today:            Number(d.invoices_today            ?? 0),
+          })
+        }
+      } else if (mktRes.status === 'fulfilled' && mktRes.value.error) {
+        setLoadError(mktRes.value.error.message ?? 'ড্যাশবোর্ড লোড ব্যর্থ')
       }
 
       setLastRefreshed(dhakaTime())
@@ -234,7 +235,7 @@ export default function Dashboard() {
       setLoading(false)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [dateFilter, customDate])
 
   useEffect(() => { loadDashboard() }, [loadDashboard])
 
@@ -243,17 +244,24 @@ export default function Dashboard() {
     navigate('/login', { replace: true })
   }
 
-  // Convenience permission checks
-  const canCashbook   = hasPermission('cashbook',  'can_view')
-  const canCustomers  = hasPermission('customers', 'can_view')
-  const canReports    = hasPermission('reports',   'can_view')
-  const canAssets     = hasPermission('assets',    'can_view')
+  // Permission checks
+  const canCashbook  = hasPermission('cashbook',  'can_view')
+  const canCustomers = hasPermission('customers', 'can_view')
+  const canReports   = hasPermission('reports',   'can_view')
+  const canAssets    = hasPermission('assets',    'can_view')
 
-  const cashBal  = cashAccts.filter(a => a.type === 'cash').reduce((s, a) => s + a.balance, 0)
-  const bankBal  = cashAccts.filter(a => a.type === 'bank').reduce((s, a) => s + a.balance, 0)
+  const cashBal    = cashAccts.filter(a => a.type === 'cash').reduce((s, a) => s + a.balance, 0)
+  const bankBal    = cashAccts.filter(a => a.type === 'bank').reduce((s, a) => s + a.balance, 0)
   const hasCashData = cashAccts.length > 0
 
-  // ── Section toggle row ──────────────────────────────────────────────────────
+  const md = marketDaily
+
+  // ── Date filter label ───────────────────────────────────────────────────────
+  const dateLabel = dateFilter === 'today' ? 'আজ'
+    : dateFilter === 'yesterday' ? 'গতকাল'
+    : customDate || 'কাস্টম'
+
+  // ── Section toggle ──────────────────────────────────────────────────────────
   function SectionHeader({ id, label, icon }: { id: string; label: string; icon: string }) {
     const isOpen = openSections.has(id)
     return (
@@ -270,9 +278,9 @@ export default function Dashboard() {
 
   return (
     <MobileLayout>
-      {/* ── HEADER ────────────────────────────────────────────────────────── */}
+
+      {/* ── HEADER ─────────────────────────────────────────────────────────── */}
       <div className="bg-green-800 text-white px-4 pt-5 pb-5">
-        {/* Top row */}
         <div className="flex items-start justify-between mb-1">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center font-black text-lg flex-shrink-0">🏪</div>
@@ -311,7 +319,6 @@ export default function Dashboard() {
         {/* Cash + Bank */}
         {canCashbook && (
           <div className="grid grid-cols-2 gap-2">
-            {/* Cash accounts */}
             {cashAccts.filter(a => a.type === 'cash').map(a => (
               <button key={a.name} onClick={() => navigate('/ledger/cashbook')}
                 className={`rounded-xl px-3 py-2.5 text-left press ${a.balance < 0 ? 'bg-red-600/40' : 'bg-white/15'}`}>
@@ -319,10 +326,8 @@ export default function Dashboard() {
                 <p className={`text-base font-black mt-0.5 ${a.balance < 0 ? 'text-red-200' : 'text-white'}`}>
                   {loading ? '—' : formatBDT(a.balance)}
                 </p>
-                {a.balance < 0 && <p className="text-[9px] text-red-300">নগদ ঘাটতি</p>}
               </button>
             ))}
-            {/* Bank accounts */}
             {cashAccts.filter(a => a.type === 'bank').map(a => (
               <button key={a.name} onClick={() => navigate('/ledger/cashbook')}
                 className={`rounded-xl px-3 py-2.5 text-left press ${a.balance < 0 ? 'bg-red-600/40' : 'bg-white/15'}`}>
@@ -330,23 +335,17 @@ export default function Dashboard() {
                 <p className={`text-base font-black mt-0.5 ${a.balance < 0 ? 'text-red-200' : 'text-white'}`}>
                   {loading ? '—' : formatBDT(a.balance)}
                 </p>
-                {a.balance < 0 && <p className="text-[9px] text-red-300">ব্যাংক ঘাটতি</p>}
               </button>
             ))}
-            {/* Fallback: use dashboard totals if v_cash_position failed */}
             {!hasCashData && !loading && (
               <>
-                <button onClick={() => navigate('/ledger/cashbook')}
-                  className={`rounded-xl px-3 py-2.5 text-left press ${(dash?.cash_in_hand ?? 0) < 0 ? 'bg-red-600/40' : 'bg-white/15'}`}>
-                  <p className="text-[10px] text-green-200 leading-none">হাতে নগদ</p>
-                  <p className={`text-base font-black mt-0.5 ${(dash?.cash_in_hand ?? 0) < 0 ? 'text-red-200' : 'text-white'}`}>
-                    {formatBDT(dash?.cash_in_hand ?? 0)}
-                  </p>
+                <button onClick={() => navigate('/ledger/cashbook')} className="rounded-xl px-3 py-2.5 text-left press bg-white/15">
+                  <p className="text-[10px] text-green-200 leading-none">মোট নগদ</p>
+                  <p className="text-base font-black mt-0.5 text-white">{formatBDT(cashBal)}</p>
                 </button>
-                <button onClick={() => navigate('/ledger/cashbook')}
-                  className="rounded-xl px-3 py-2.5 text-left press bg-white/15">
+                <button onClick={() => navigate('/ledger/cashbook')} className="rounded-xl px-3 py-2.5 text-left press bg-white/15">
                   <p className="text-[10px] text-green-200 leading-none">ব্যাংক</p>
-                  <p className="text-base font-black mt-0.5 text-white">{formatBDT(dash?.bank_total ?? 0)}</p>
+                  <p className="text-base font-black mt-0.5 text-white">{formatBDT(bankBal)}</p>
                 </button>
               </>
             )}
@@ -360,10 +359,38 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* ── ALERTS ────────────────────────────────────────────────────────── */}
-      <div className="px-4 pt-3 space-y-2">
+      {/* ── DATE FILTER ────────────────────────────────────────────────────── */}
+      <div className="px-4 pt-3">
+        <div className="flex gap-1.5 items-center">
+          {(['today','yesterday'] as DateFilter[]).map(f => (
+            <button key={f} onClick={() => setDateFilter(f)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                dateFilter === f ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-600 active:bg-gray-200'
+              }`}>
+              {f === 'today' ? 'আজ' : 'গতকাল'}
+            </button>
+          ))}
+          <div className="flex items-center gap-1 ml-auto">
+            <input
+              type="date"
+              value={customDate}
+              max={todayDhaka()}
+              onChange={e => { setCustomDate(e.target.value); setDateFilter('custom') }}
+              className={`text-xs border rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-400 ${
+                dateFilter === 'custom' ? 'border-green-500 bg-green-50 font-bold' : 'border-gray-200'
+              }`}
+            />
+          </div>
+        </div>
+        {dateFilter !== 'today' && (
+          <p className="text-[11px] text-green-700 font-semibold mt-1.5 ml-0.5">
+            📅 {dateLabel} — এর ডেটা দেখাচ্ছে
+          </p>
+        )}
+      </div>
 
-        {/* Error */}
+      {/* ── ALERTS ─────────────────────────────────────────────────────────── */}
+      <div className="px-4 pt-3 space-y-2">
         {loadError && (
           <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 flex items-start gap-3">
             <span className="text-lg flex-shrink-0">⚠️</span>
@@ -378,38 +405,18 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Integrity issues — super_admin */}
-        {isSuperAdmin && dash && dash.integrity_issue_count > 0 && (
-          <AlertBanner icon="⚠️" title={`${dash.integrity_issue_count}টি ডেটা সমস্যা পাওয়া গেছে`}
-            sub="ইন্টিগ্রিটি চেক দেখুন" badge="!" color="bg-red-100 text-red-800 border border-red-200"
-            onClick={() => navigate('/admin/integrity')} />
-        )}
-
-        {/* Pending approvals — super_admin only */}
-        {isSuperAdmin && dash && dash.pending_approval_count > 0 && (
-          <AlertBanner icon="🔔" title={`${dash.pending_approval_count}টি এন্ট্রি অনুমোদনের অপেক্ষায়`}
-            sub="অনুমোদন কেন্দ্রে যান" badge={dash.pending_approval_count}
-            color="bg-amber-100 text-amber-800 border border-amber-200"
-            onClick={() => navigate('/admin/approvals')} />
-        )}
-
-        {/* Pending rates */}
         {canCashbook && pendingRateCount !== null && pendingRateCount > 0 && (
           <AlertBanner icon="⏳" title={`${pendingRateCount}টি এন্ট্রির রেট বাকি`}
             sub="এখনই নিশ্চিত করুন" badge={pendingRateCount}
             color="bg-orange-100 text-orange-800 border border-orange-200"
             onClick={() => navigate('/stock/pending-rates')} />
         )}
-
-        {/* My tasks */}
         {myTaskCount !== null && myTaskCount > 0 && (
           <AlertBanner icon="✅" title={`${myTaskCount}টি কাজ বাকি আছে`}
             sub="কাজের তালিকা দেখুন" badge={myTaskCount}
             color="bg-blue-100 text-blue-800 border border-blue-200"
             onClick={() => navigate('/tasks')} />
         )}
-
-        {/* Pending orders */}
         {canCustomers && pendingOrderCount !== null && pendingOrderCount > 0 && (
           <AlertBanner icon="📋" title={`${pendingOrderCount}টি অর্ডার সম্পন্ন হয়নি`}
             sub="অর্ডার তালিকা দেখুন" badge={pendingOrderCount}
@@ -418,90 +425,139 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* ── BODY ──────────────────────────────────────────────────────────── */}
+      {/* ── BODY ───────────────────────────────────────────────────────────── */}
       <div className="px-4 py-4 space-y-5 pb-8">
 
-        {/* ── Financial Overview ────────────────────────────────────────── */}
-        {isSuperAdmin && (
-          <section>
-            <SectionHeader id="finance" label="আর্থিক সারসংক্ষেপ" icon="💰" />
-            {openSections.has('finance') && (
-              <div className="space-y-2.5">
-                {/* Trade position */}
+        {/* ── Market Summary ──────────────────────────────────────────────── */}
+        <section>
+          <SectionHeader id="market" label="বাজার সারসংক্ষেপ" icon="📊" />
+          {openSections.has('market') && (
+            <div className="space-y-2.5">
+
+              {/* 3-column top stats */}
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'মোট বিক্রয়',  value: md?.gross_sales           ?? 0, accent: 'text-teal-700',   path: '/ledger/cashbook' },
+                  { label: 'মোট আদায়',    value: md?.collections_total     ?? 0, accent: 'text-green-700',  path: '/ledger/cashbook' },
+                  { label: 'নতুন বাকি',    value: md?.new_invoice_outstanding?? 0, accent: 'text-red-700',    path: '/ledger/customers' },
+                ].map(item => (
+                  <button key={item.label} onClick={() => navigate(item.path)}
+                    className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100 press text-left">
+                    <p className="text-[10px] text-gray-400 mb-1 leading-tight">{item.label}</p>
+                    <div className={`text-sm font-bold ${item.accent}`}>
+                      {loading ? <SkeletonAmtGray /> : formatBDT(item.value)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Receivables movement card */}
+              {isSuperAdmin && (
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                  {/* Opening → Closing */}
                   <div className="grid grid-cols-2 divide-x divide-gray-100">
-                    {[
-                      { label: 'পাওনা (দোকান)', value: dash?.receivables_total ?? 0, accent: 'text-teal-700', path: '/ledger/customers' },
-                      { label: 'নেট পজিশন',     value: dash?.receivables_total ?? 0, accent: 'text-indigo-700', path: '' },
-                    ].map(item => (
-                      <button key={item.label} onClick={() => item.path && navigate(item.path)}
-                        className={`px-3 py-3 text-center ${item.path ? 'active:bg-gray-50' : ''}`}>
-                        <p className="text-[10px] text-gray-400 mb-0.5 leading-tight">{item.label}</p>
-                        {loading ? <SkeletonAmtGray /> : (
-                          <p className={`text-sm font-bold ${item.accent}`}>{formatBDT(item.value)}</p>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                  {/* MTD Profit */}
-                  <div className="border-t border-gray-100 px-4 py-2.5 flex items-center justify-between">
-                    <p className="text-xs text-gray-400">এই মাসের মুনাফা (MTD)</p>
-                    <button onClick={() => navigate('/reports/pl')} className="active:opacity-70">
+                    <button onClick={() => navigate('/reports/daily-statement')} className="px-4 py-3 text-center active:bg-gray-50">
+                      <p className="text-[10px] text-gray-400 mb-0.5">প্রারম্ভিক বাকি</p>
                       {loading ? <SkeletonAmtGray /> : (
-                        <p className={`text-sm font-bold ${(dash?.pl_net_profit_mtd ?? 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
-                          {formatBDT(dash?.pl_net_profit_mtd ?? 0)}
-                        </p>
+                        <p className="text-sm font-bold text-gray-700">{formatBDT(md?.opening_receivables ?? 0)}</p>
+                      )}
+                    </button>
+                    <button onClick={() => navigate('/ledger/customers')} className="px-4 py-3 text-center active:bg-gray-50">
+                      <p className="text-[10px] text-gray-400 mb-0.5">সমাপনী বাকি</p>
+                      {loading ? <SkeletonAmtGray /> : (
+                        <p className="text-sm font-bold text-teal-700">{formatBDT(md?.closing_receivables ?? 0)}</p>
                       )}
                     </button>
                   </div>
-                  {/* Cash + Bank totals row */}
-                  {(hasCashData || !loading) && (
-                    <div className="border-t border-gray-100 grid grid-cols-2 divide-x divide-gray-100">
-                      <button onClick={() => navigate('/ledger/cashbook')} className="px-3 py-2.5 text-center active:bg-gray-50">
-                        <p className="text-[10px] text-gray-400 mb-0.5">মোট নগদ</p>
-                        <p className={`text-sm font-bold ${cashBal < 0 ? 'text-red-700' : 'text-gray-800'}`}>
-                          {loading ? '—' : formatBDT(hasCashData ? cashBal : (dash?.cash_in_hand ?? 0))}
-                        </p>
-                      </button>
-                      <button onClick={() => navigate('/ledger/cashbook')} className="px-3 py-2.5 text-center active:bg-gray-50">
-                        <p className="text-[10px] text-gray-400 mb-0.5">মোট ব্যাংক</p>
-                        <p className={`text-sm font-bold ${bankBal < 0 ? 'text-red-700' : 'text-gray-800'}`}>
-                          {loading ? '—' : formatBDT(hasCashData ? bankBal : (dash?.bank_total ?? 0))}
-                        </p>
-                      </button>
+
+                  {/* Movement row */}
+                  <div className="border-t border-gray-100 px-4 py-2.5 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs text-gray-500">নেট পরিবর্তন</p>
+                      {md && md.net_receivable_movement !== 0 && (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                          md.net_receivable_movement > 0 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+                        }`}>
+                          {md.net_receivable_movement > 0 ? '↑' : '↓'}
+                        </span>
+                      )}
                     </div>
-                  )}
-                </div>
+                    {loading ? <SkeletonAmtGray /> : (
+                      <p className={`text-sm font-bold ${(md?.net_receivable_movement ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                        {(md?.net_receivable_movement ?? 0) >= 0 ? '+' : ''}{formatBDT(md?.net_receivable_movement ?? 0)}
+                      </p>
+                    )}
+                  </div>
 
-              </div>
-            )}
-          </section>
-        )}
+                  {/* Collections breakdown */}
+                  <div className="border-t border-gray-100 divide-y divide-gray-50">
+                    <div className="flex justify-between px-4 py-2">
+                      <p className="text-[11px] text-gray-500">নতুন চালানে আদায়</p>
+                      {loading ? <SkeletonAmtGray /> : (
+                        <p className="text-xs font-semibold text-green-700">{formatBDT(md?.collections_new_invoices ?? 0)}</p>
+                      )}
+                    </div>
+                    <div className="flex justify-between px-4 py-2">
+                      <p className="text-[11px] text-gray-500">পুরনো বাকিতে আদায়</p>
+                      {loading ? <SkeletonAmtGray /> : (
+                        <p className="text-xs font-semibold text-green-700">{formatBDT(md?.collections_previous ?? 0)}</p>
+                      )}
+                    </div>
+                    {(md?.invoice_discounts ?? 0) > 0 && (
+                      <div className="flex justify-between px-4 py-2">
+                        <p className="text-[11px] text-gray-500">ছাড়</p>
+                        {loading ? <SkeletonAmtGray /> : (
+                          <p className="text-xs font-semibold text-orange-600">− {formatBDT(md?.invoice_discounts ?? 0)}</p>
+                        )}
+                      </div>
+                    )}
+                    {(md?.today_returns ?? 0) > 0 && (
+                      <div className="flex justify-between px-4 py-2">
+                        <p className="text-[11px] text-gray-500">ফেরত ক্রেডিট</p>
+                        {loading ? <SkeletonAmtGray /> : (
+                          <p className="text-xs font-semibold text-orange-600">− {formatBDT(md?.today_returns ?? 0)}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-        {/* ── Today's Operations ────────────────────────────────────────── */}
-        {(() => {
-          const cards = [
-            canCashbook && { label: 'আজকের বিক্রয়', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_sales ?? 0), accent: 'text-teal-700', onClick: () => navigate('/ledger/cashbook') },
-            canCashbook && isSuperAdmin && { label: 'আজকের আদায়', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_collections ?? 0), accent: 'text-green-700', onClick: () => navigate('/ledger/cashbook') },
-            canCashbook && isSuperAdmin && { label: 'আজকের খরচ', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_expenses ?? 0), accent: 'text-red-700', onClick: () => navigate('/ledger/cashbook') },
-          ].filter(Boolean) as { label: string; value: React.ReactNode; accent: string; onClick: () => void }[]
-
-          if (cards.length === 0) return null
-          return (
-            <section>
-              <SectionHeader id="ops" label="আজকের অপারেশন" icon="📊" />
-              {openSections.has('ops') && (
-                <div className="grid grid-cols-2 gap-2.5">
-                  {cards.map(c => (
-                    <StatCard key={c.label} label={c.label} value={c.value} accent={c.accent} onClick={c.onClick} />
-                  ))}
+                  {/* Shop counts */}
+                  <div className="border-t border-gray-100 bg-gray-50 grid grid-cols-3 divide-x divide-gray-200">
+                    {[
+                      { label: 'সরবরাহ', value: md?.shops_supplied ?? 0, unit: 'দোকান' },
+                      { label: 'আদায়',   value: md?.shops_paying   ?? 0, unit: 'দোকান' },
+                      { label: 'চালান',   value: md?.invoices_today ?? 0, unit: 'টি' },
+                    ].map(item => (
+                      <div key={item.label} className="px-2 py-2.5 text-center">
+                        <p className="text-[10px] text-gray-400">{item.label}</p>
+                        {loading ? (
+                          <div className="h-4 w-8 bg-gray-100 rounded animate-pulse mx-auto mt-1" />
+                        ) : (
+                          <p className="text-sm font-bold text-gray-700">{item.value.toLocaleString('en-IN')}{item.unit}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
-            </section>
-          )
-        })()}
 
-        {/* ── Quick Actions ─────────────────────────────────────────────── */}
+              {/* Customer advances */}
+              {isSuperAdmin && (md?.opening_advances ?? 0) > 0 && (
+                <div className="bg-teal-50 border border-teal-200 rounded-2xl px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-teal-700">দোকান অগ্রিম</p>
+                    <p className="text-[11px] text-teal-500 mt-0.5">শুরু: {formatBDT(md?.opening_advances ?? 0)} → শেষ: {formatBDT(md?.closing_advances ?? 0)}</p>
+                  </div>
+                  <button onClick={() => navigate('/ledger/customers')} className="text-xs font-bold text-teal-700 active:opacity-70">
+                    দেখুন →
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* ── Quick Actions ────────────────────────────────────────────────── */}
         {(() => {
           const actions = [
             { key: 'entry',   icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                                   cond: true,         bg: 'bg-green-700' },
@@ -531,15 +587,15 @@ export default function Dashboard() {
           )
         })()}
 
-        {/* ── Module Navigation Groups ──────────────────────────────────── */}
+        {/* ── Module Navigation Groups ─────────────────────────────────────── */}
         {(() => {
           interface NavGroup { id: string; icon: string; label: string; iconBg: string; cond: boolean; rows: { icon: string; label: string; sub: string; path: string; iconBg: string }[] }
           const groups: NavGroup[] = [
             {
               id: 'ledger', icon: '📒', label: 'হিসাব ও লেজার', iconBg: 'bg-green-50', cond: canCashbook || canCustomers,
               rows: [
-                canCashbook  && { icon: '📒', label: 'ক্যাশবুক',      sub: 'সকল এন্ট্রি ও ব্যালেন্স', path: '/ledger/cashbook',  iconBg: 'bg-green-100' },
-                canCustomers && { icon: '🛒', label: 'দোকান লেজার',   sub: 'পাওনা ও আদায়',             path: '/ledger/customers', iconBg: 'bg-teal-100' },
+                canCashbook  && { icon: '📒', label: 'ক্যাশবুক',      sub: 'সকল এন্ট্রি ও ব্যালেন্স', path: '/ledger/cashbook',     iconBg: 'bg-green-100' },
+                canCustomers && { icon: '🛒', label: 'দোকান লেজার',   sub: 'পাওনা ও আদায়',             path: '/ledger/customers',    iconBg: 'bg-teal-100' },
                 canCustomers && { icon: '📈', label: 'পেন্ডিং রেট',  sub: 'রেট নিশ্চিত করুন',          path: '/stock/pending-rates', iconBg: 'bg-orange-100' },
               ].filter(Boolean) as NavGroup['rows'],
             },
@@ -550,23 +606,24 @@ export default function Dashboard() {
               ] as NavGroup['rows'],
             },
             {
-              id: 'reports', icon: '📊', label: 'রিপোর্ট', iconBg: 'bg-purple-50', cond: canReports || canCashbook || canAssets,
+              id: 'reports', icon: '📊', label: 'রিপোর্ট', iconBg: 'bg-purple-50', cond: canReports || canCashbook || canAssets || isSuperAdmin,
               rows: [
-                canCashbook && { icon: '📒', label: 'ক্যাশবুক রিপোর্ট', sub: 'বিস্তারিত প্রিন্ট', path: '/ledger/cashbook-report', iconBg: 'bg-gray-100' },
-                canAssets   && { icon: '🏗️', label: 'সম্পদ রেজিস্টার',  sub: 'সম্পদ তালিকা',       path: '/reports/assets',         iconBg: 'bg-amber-100' },
+                isSuperAdmin && { icon: '📅', label: 'দৈনিক বিবৃতি', sub: 'বাজারের দৈনিক হিসাব', path: '/reports/daily-statement', iconBg: 'bg-green-100' },
+                canCashbook  && { icon: '📒', label: 'ক্যাশবুক রিপোর্ট', sub: 'বিস্তারিত প্রিন্ট', path: '/ledger/cashbook-report', iconBg: 'bg-gray-100' },
+                canAssets    && { icon: '🏗️', label: 'সম্পদ রেজিস্টার', sub: 'সম্পদ তালিকা',       path: '/reports/assets',         iconBg: 'bg-amber-100' },
               ].filter(Boolean) as NavGroup['rows'],
             },
             {
               id: 'admin', icon: '⚙️', label: 'সিস্টেম ব্যবস্থাপনা', iconBg: 'bg-gray-50', cond: isSuperAdmin,
               rows: [
-                { icon: '🗂', label: 'মাস্টার ডেটা',         sub: 'পণ্য, পার্টি, অ্যাকাউন্ট',      path: '/admin/master',       iconBg: 'bg-gray-100' },
-                { icon: '📋', label: 'এন্ট্রি ব্যবস্থাপনা', sub: 'সম্পাদনা, মুছুন, রেট',           path: '/admin/transactions', iconBg: 'bg-gray-100' },
-                isSuperAdmin && { icon: '👥', label: 'ব্যবহারকারী',      sub: 'অনুমোদন ও অনুমতি',               path: '/admin/users',        iconBg: 'bg-gray-100' },
-                isSuperAdmin && { icon: '🔍', label: 'ইন্টিগ্রিটি চেক', sub: 'ডেটা যাচাই',                     path: '/admin/integrity',    iconBg: 'bg-gray-100' },
-                isSuperAdmin && { icon: '📜', label: 'অডিট লগ',          sub: 'সকল পরিবর্তনের ইতিহাস',          path: '/admin/audit-log',    iconBg: 'bg-gray-100' },
-                isSuperAdmin && { icon: '📥', label: 'ব্যাকআপ',          sub: 'ডেটা ডাউনলোড ও এক্সপোর্ট',    path: '/admin/backup',       iconBg: 'bg-gray-100' },
-                isSuperAdmin && { icon: '📅', label: 'বই বন্ধ তারিখ',   sub: 'বুকস ক্লোজড ব্যবস্থাপনা',       path: '/admin/books-closed', iconBg: 'bg-gray-100' },
-              ].filter(Boolean) as NavGroup['rows'],
+                { icon: '🗂',  label: 'মাস্টার ডেটা',         sub: 'পণ্য, পার্টি, অ্যাকাউন্ট',      path: '/admin/master',       iconBg: 'bg-gray-100' },
+                { icon: '📋', label: 'এন্ট্রি ব্যবস্থাপনা',  sub: 'সম্পাদনা, মুছুন, রেট',           path: '/admin/transactions', iconBg: 'bg-gray-100' },
+                { icon: '👥', label: 'ব্যবহারকারী',           sub: 'অনুমোদন ও অনুমতি',               path: '/admin/users',        iconBg: 'bg-gray-100' },
+                { icon: '🔍', label: 'ইন্টিগ্রিটি চেক',      sub: 'ডেটা যাচাই',                     path: '/admin/integrity',    iconBg: 'bg-gray-100' },
+                { icon: '📜', label: 'অডিট লগ',               sub: 'সকল পরিবর্তনের ইতিহাস',          path: '/admin/audit-log',    iconBg: 'bg-gray-100' },
+                { icon: '📥', label: 'ব্যাকআপ',               sub: 'ডেটা ডাউনলোড ও এক্সপোর্ট',      path: '/admin/backup',       iconBg: 'bg-gray-100' },
+                { icon: '📅', label: 'বই বন্ধ তারিখ',         sub: 'বুকস ক্লোজড ব্যবস্থাপনা',       path: '/admin/books-closed', iconBg: 'bg-gray-100' },
+              ] as NavGroup['rows'],
             },
           ]
 
@@ -586,7 +643,7 @@ export default function Dashboard() {
             ))
         })()}
 
-        {/* Help (super_admin) */}
+        {/* Help */}
         {isSuperAdmin && (
           <button onClick={() => navigate('/help')}
             className="w-full bg-indigo-50 rounded-2xl px-4 py-3.5 flex items-center gap-3 press border border-indigo-100">

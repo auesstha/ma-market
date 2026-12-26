@@ -121,6 +121,9 @@ export default function SmartSalesForm() {
   const [stockMap,  setStockMap]  = useState<Record<string, number>>({})
   const [customerSearch, setCustomerSearch] = useState('')
 
+  // ── Shop balance ───────────────────────────────────────────────────────────
+  const [shopBalance, setShopBalance] = useState<number | null>(null)
+
   // ── UI state ───────────────────────────────────────────────────────────────
   const [showConfirm, setShowConfirm] = useState(false)
   const [invoiceNo,   setInvoiceNo]   = useState<string | null>(null)
@@ -161,6 +164,13 @@ export default function SmartSalesForm() {
     if (selectedProductIds.length > 0) refreshStock(selectedProductIds)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProductIds.join(',')])
+
+  // ── Load shop balance when customer changes ───────────────────────────────
+  useEffect(() => {
+    if (!partyId) { setShopBalance(null); return }
+    supabase.from('v_shop_outstanding').select('balance').eq('party_id', partyId).maybeSingle()
+      .then(({ data }) => setShopBalance(data ? (data as { balance: number }).balance : null))
+  }, [partyId])
 
   // ── Load market orders for selected customer ───────────────────────────────
   useEffect(() => {
@@ -321,7 +331,7 @@ export default function SmartSalesForm() {
       )
 
       setSuccess(true)
-      setTimeout(() => navigate('/ledger/cashbook'), 1400)
+      setTimeout(() => navigate('/ledger/customer/' + partyId), 1400)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'সংরক্ষণ ব্যর্থ হয়েছে')
       setShowConfirm(false)
@@ -537,6 +547,12 @@ export default function SmartSalesForm() {
               <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ''}</option>
             ))}
           </select>
+          {partyId && shopBalance !== null && (
+            <div className={`mt-2 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between ${shopBalance > 0 ? 'bg-orange-50 text-orange-700 border border-orange-200' : shopBalance < 0 ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-gray-50 text-gray-500 border border-gray-200'}`}>
+              <span>বর্তমান বকেয়া</span>
+              <span>{shopBalance > 0 ? `৳${formatBDT(shopBalance)} পাওনা` : shopBalance < 0 ? `৳${formatBDT(-shopBalance)} অগ্রিম` : 'শূন্য'}</span>
+            </div>
+          )}
         </div>
 
         {/* Market order selector */}

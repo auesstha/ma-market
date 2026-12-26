@@ -34,6 +34,7 @@ import HelpCenter from './pages/help/HelpCenter'
 import DocumentCenter from './pages/admin/DocumentCenter'
 import SalesReturnForm from './pages/entry/SalesReturnForm'
 import ReturnsList from './pages/returns/ReturnsList'
+import DailyStatement from './pages/reports/DailyStatement'
 import AuditLog from './pages/admin/AuditLog'
 import ApprovalCenter from './pages/admin/ApprovalCenter'
 import IntegrityCheck from './pages/admin/IntegrityCheck'
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/ledger/customer/:id"    element={<ProtectedRoute><ModuleRoute modules="customers"><CustomerDetail /></ModuleRoute></ProtectedRoute>} />
           <Route path="/stock/pending-rates"    element={<ProtectedRoute><ModuleRoute modules="cashbook"><PendingRatesList /></ModuleRoute></ProtectedRoute>} />
           <Route path="/reports/assets"         element={<ProtectedRoute><ModuleRoute modules="assets"><AssetRegister /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/reports/daily-statement" element={<ProtectedRoute><ModuleRoute modules="customers"><DailyStatement /></ModuleRoute></ProtectedRoute>} />
 
           {/* Admin */}
           <Route path="/admin/approvals"    element={<AdminRoute><ApprovalCenter /></AdminRoute>} />
