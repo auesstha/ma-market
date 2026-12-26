@@ -8,7 +8,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
 // Navigation fallback: serve index.html for all app routes (SPA support)
-const handler = createHandlerBoundToURL('/index.html')
+const handler = createHandlerBoundToURL('/client/index.html')
 const navigationRoute = new NavigationRoute(handler, {
   denylist: [/^\/_/, /\/[^/?]+\.[^/]+$/],
 })
