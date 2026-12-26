@@ -42,9 +42,9 @@ export default function Register() {
       {/* Logo — compact, not flex-1 */}
       <div className="flex flex-col items-center pt-12 pb-6 px-6">
         <div className="w-16 h-16 bg-white/20 rounded-3xl flex items-center justify-center mb-4 shadow-lg">
-          <span className="text-3xl">🏭</span>
+          <span className="text-3xl">🏪</span>
         </div>
-        <h1 className="text-2xl font-bold text-white mb-0.5">AMA Metal</h1>
+        <h1 className="text-2xl font-bold text-white mb-0.5">MA Market</h1>
         <p className="text-sm text-blue-200">নতুন অ্যাকাউন্ট তৈরি করুন</p>
       </div>
 

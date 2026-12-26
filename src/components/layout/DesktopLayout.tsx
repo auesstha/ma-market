@@ -35,77 +35,43 @@ const NAV_SECTIONS: NavSection[] = [
   {
     header: 'এন্ট্রি',
     links: [
-      { label: 'ক্যাশবুক এন্ট্রি',  path: '/entry',                   icon: '💵', module: 'cashbook' },
-      { label: 'উৎপাদন',            path: '/entry/production',         icon: '🏭', module: 'production' },
-      { label: 'হাজিরা',             path: '/entry/daily-attendance',   icon: '👷', module: 'workers_payroll' },
-      { label: 'বাইরের শ্রম',        path: '/entry/outside-labour',     icon: '🔧', module: 'outside_labour' },
-      { label: 'ট্রিপ',              path: '/entry/trip',               icon: '🚚', module: 'trips' },
-      { label: 'ভাট্টি',             path: '/entry/bhatti',             icon: '🔥', module: 'bhatti' },
-      { label: 'বিক্রয় রিটার্ন',    path: '/entry/sales-return',       icon: '↩', module: 'customers' },
-      { label: 'ক্রয় রিটার্ন',      path: '/entry/purchase-return',    icon: '↩', module: 'suppliers' },
+      { label: 'বিক্রয় এন্ট্রি',   path: '/entry/sales',          icon: '🛒', module: 'customers' },
+      { label: 'বিক্রয় রিটার্ন',   path: '/entry/sales-return',   icon: '↩', module: 'customers' },
+      { label: 'ক্যাশবুক এন্ট্রি',  path: '/entry',                icon: '💵', module: 'cashbook' },
     ],
   },
   {
     header: 'হিসাব',
     links: [
+      { label: 'দোকান লেজার',      path: '/ledger/customers',      icon: '🏪', module: 'customers' },
       { label: 'ক্যাশবুক',         path: '/ledger/cashbook',       icon: '📒', module: 'cashbook' },
-      { label: 'সাপ্লায়ার',         path: '/ledger/suppliers',      icon: '🏪', module: 'suppliers' },
-      { label: 'ক্রেতা',            path: '/ledger/customers',      icon: '🛒', module: 'customers' },
-      { label: 'শ্রমিক',            path: '/ledger/workers',        icon: '👷', module: 'workers_payroll' },
-      { label: 'বাইরের শ্রম',       path: '/ledger/outside-labour', icon: '🔧', module: 'outside_labour' },
-      { label: 'ড্রাইভার',          path: '/ledger/drivers',        icon: '🚗', module: 'trips' },
-      { label: 'ভাট্টি মালিক',      path: '/ledger/bhatti-owners',  icon: '🔥', module: 'bhatti' },
-      { label: 'ঋণ',               path: '/ledger/loans',          icon: '💳', module: 'loans' },
-      { label: 'বিনিয়োগকারী',       path: '/ledger/investors',      icon: '💰', module: 'loans' },
-      { label: 'রিটার্ন তালিকা',    path: '/returns',               icon: '↩', module: 'cashbook' },
-    ],
-  },
-  {
-    header: 'স্টক',
-    links: [
-      { label: 'পণ্য স্টক',    path: '/stock/products',      icon: '📦', module: 'stock' },
-      { label: 'কাঁচামাল',     path: '/stock/materials',     icon: '🧱', module: 'stock' },
-      { label: 'পেন্ডিং রেট',  path: '/stock/pending-rates', icon: '⏳', module: 'cashbook' },
-    ],
-  },
-  {
-    header: 'ফিনান্স',
-    links: [
-      { label: 'ফিনান্স হোম',       path: '/finance',                icon: '🏦', module: 'loans' },
-      { label: 'বিনিয়োগকারী',       path: '/finance/investors',      icon: '💼', module: 'loans' },
-      { label: 'সাপ্তাহিক বিল',      path: '/finance/weekly-bills',   icon: '📋', module: 'loans' },
-      { label: 'ঋণ ব্যবস্থাপনা',    path: '/finance/loans',          icon: '💳', module: 'loans' },
-      { label: 'কারখানা বন্ধ',       path: '/finance/factory-closure', icon: '🔒', module: 'loans' },
+      { label: 'পেন্ডিং রেট',      path: '/stock/pending-rates',   icon: '⏳', module: 'cashbook' },
+      { label: 'রিটার্ন তালিকা',   path: '/returns',               icon: '↩', module: 'customers' },
     ],
   },
   {
     header: 'রিপোর্ট',
     links: [
-      { label: 'P&L',       path: '/reports/pl',         icon: '📊', module: 'reports' },
-      { label: 'উৎপাদন',    path: '/reports/production', icon: '🏭', module: 'reports' },
-      { label: 'পেরোল',     path: '/reports/payroll',    icon: '💼', module: 'reports' },
-      { label: 'সম্পদ',     path: '/reports/assets',     icon: '🏗️', module: 'assets' },
+      { label: 'ক্যাশবুক রিপোর্ট', path: '/ledger/cashbook-report', icon: '📊', module: 'cashbook' },
+      { label: 'সম্পদ',            path: '/reports/assets',         icon: '🏗️', module: 'assets' },
     ],
   },
   {
     header: 'কাজ',
     links: [
-      { label: 'আমার কাজ',          path: '/tasks',          icon: '✅' },
-      { label: 'ক্যালেন্ডার',        path: '/tasks/calendar', icon: '📅' },
-      { label: 'সব কাজ',            path: '/admin/tasks',    icon: '📋', superAdminOnly: true },
+      { label: 'আমার কাজ',  path: '/tasks',          icon: '✅' },
+      { label: 'ক্যালেন্ডার', path: '/tasks/calendar', icon: '📅' },
+      { label: 'সব কাজ',    path: '/admin/tasks',    icon: '📋', superAdminOnly: true },
     ],
   },
   {
     header: 'অ্যাডমিন',
     links: [
-      { label: 'ব্যবহারকারী',       path: '/admin/users',   icon: '👥', superAdminOnly: true },
-      { label: 'মাস্টার ডেটা',      path: '/admin/master',  icon: '🗂',  superAdminOnly: true },
-      { label: 'খরচের মান',          path: '/admin/consumption-standards', icon: '⚗️', superAdminOnly: true },
-      { label: 'ডকুমেন্ট কেন্দ্র',   path: '/admin/documents',            icon: '📎', superAdminOnly: true },
-      { label: 'ঋণ ব্যবস্থাপনা',    path: '/admin/loans',   icon: '💳', superAdminOnly: true },
-      { label: 'সম্পদ ব্যবস্থাপনা', path: '/admin/assets',  icon: '🏭', superAdminOnly: true },
-      { label: 'ব্যাকআপ',           path: '/admin/backup',  icon: '📥', superAdminOnly: true },
-      { label: 'নির্দেশিকা',         path: '/help',          icon: '📖', superAdminOnly: true },
+      { label: 'ব্যবহারকারী',  path: '/admin/users',   icon: '👥', superAdminOnly: true },
+      { label: 'মাস্টার ডেটা', path: '/admin/master',  icon: '🗂',  superAdminOnly: true },
+      { label: 'ডকুমেন্ট',     path: '/admin/documents', icon: '📎', superAdminOnly: true },
+      { label: 'ব্যাকআপ',      path: '/admin/backup',  icon: '📥', superAdminOnly: true },
+      { label: 'নির্দেশিকা',    path: '/help',          icon: '📖', superAdminOnly: true },
     ],
   },
 ]
@@ -157,11 +123,11 @@ export default function DesktopLayout({ children }: Props) {
             </p>
           )}
           <div className="flex items-center gap-2">
-            <span className="text-xl flex-shrink-0">🏭</span>
+            <span className="text-xl flex-shrink-0">🏪</span>
             {!collapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-white font-bold text-sm leading-tight truncate">AMA Metal</p>
-                <p className="text-green-400 text-[10px] truncate">জিআই ওয়্যার ফ্যাক্টরি</p>
+                <p className="text-white font-bold text-sm leading-tight truncate">MA Market</p>
+                <p className="text-green-400 text-[10px] truncate">মার্কেট লেজার</p>
               </div>
             )}
             <button

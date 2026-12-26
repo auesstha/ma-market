@@ -293,9 +293,9 @@ export default function Dashboard() {
         {/* Top row */}
         <div className="flex items-start justify-between mb-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center font-black text-lg flex-shrink-0">🏭</div>
+            <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center font-black text-lg flex-shrink-0">🏪</div>
             <div>
-              <p className="text-[10px] text-green-300 leading-none">AMA Metal GI Wire</p>
+              <p className="text-[10px] text-green-300 leading-none">MA Market</p>
               <p className="text-sm font-black leading-tight">বিজনেস কন্ট্রোল সেন্টার</p>
             </div>
           </div>
@@ -666,7 +666,7 @@ export default function Dashboard() {
         {/* Footer */}
         <div className="flex items-center justify-center pt-2 pb-2">
           <span className="text-[10px] text-gray-300">
-            {roleBn(profile?.role ?? '')} · AMA Metal GI Wire Factory
+            {roleBn(profile?.role ?? '')} · MA Market
             {lastRefreshed && ` · ${lastRefreshed}`}
           </span>
         </div>

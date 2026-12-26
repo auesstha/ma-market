@@ -334,7 +334,7 @@ export default function CashbookReport() {
       <div id="print-area" className="p-6 bg-white min-h-screen font-sans text-gray-900">
         {/* Company header */}
         <div className="text-center mb-4">
-          <h1 className="text-xl font-bold tracking-wide">AMA METAL GI WIRE FACTORY</h1>
+          <h1 className="text-xl font-bold tracking-wide">MA MARKET</h1>
           <h2 className="text-base font-semibold mt-1">নগদ বই / ক্যাশবুক</h2>
           <p className="text-sm text-gray-600 mt-0.5">{periodLabel} · {acctLabel}</p>
           <p className="text-xs text-gray-400 mt-0.5">তৈরির তারিখ: {generatedAt}</p>

@@ -62,7 +62,7 @@ export default function PrintStatement({
       <div className="print-header">
         <div className="print-header-top">
           <div>
-            <div className="print-company">AMA METAL — GI Wire Factory</div>
+            <div className="print-company">MA MARKET</div>
             <div className="print-subtitle">{title}</div>
           </div>
           <div className="print-meta-right">
@@ -155,7 +155,7 @@ export default function PrintStatement({
       </div>
 
       <div className="print-footer-note">
-        এই স্টেটমেন্ট AMA METAL GI Wire Factory সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি করা হয়েছে।
+        এই স্টেটমেন্ট MA Market সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি করা হয়েছে।
       </div>
     </div>
   )

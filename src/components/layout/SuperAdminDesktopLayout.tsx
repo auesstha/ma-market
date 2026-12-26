@@ -14,62 +14,42 @@ const NAV_SECTIONS = [
   {
     header: 'এন্ট্রি',
     links: [
-      { label: 'ক্যাশবুক এন্ট্রি',  path: '/entry',               icon: '💵' },
-      { label: 'উৎপাদন',            path: '/entry/production',     icon: '🏭' },
-      { label: 'হাজিরা',             path: '/entry/daily-attendance', icon: '👷' },
-      { label: 'বাইরের শ্রম',        path: '/entry/outside-labour', icon: '🔧' },
-      { label: 'ট্রিপ',              path: '/entry/trip',           icon: '🚚' },
-      { label: 'ভাট্টি',             path: '/entry/bhatti',         icon: '🔥' },
+      { label: 'বিক্রয় এন্ট্রি',   path: '/entry/sales',          icon: '🛒' },
+      { label: 'বিক্রয় রিটার্ন',   path: '/entry/sales-return',   icon: '↩' },
+      { label: 'ক্যাশবুক এন্ট্রি',  path: '/entry',                icon: '💵' },
     ],
   },
   {
     header: 'হিসাব',
     links: [
+      { label: 'দোকান লেজার',      path: '/ledger/customers',      icon: '🏪' },
       { label: 'ক্যাশবুক',         path: '/ledger/cashbook',       icon: '📒' },
-      { label: 'সাপ্লায়ার',         path: '/ledger/suppliers',      icon: '🏪' },
-      { label: 'ক্রেতা',            path: '/ledger/customers',      icon: '🛒' },
-      { label: 'শ্রমিক',            path: '/ledger/workers',        icon: '👷' },
-      { label: 'বাইরের শ্রম',       path: '/ledger/outside-labour', icon: '🔧' },
-      { label: 'ড্রাইভার',          path: '/ledger/drivers',        icon: '🚗' },
-      { label: 'ভাট্টি মালিক',      path: '/ledger/bhatti-owners',  icon: '🔥' },
-      { label: 'ঋণ',               path: '/ledger/loans',          icon: '💳' },
-      { label: 'বিনিয়োগকারী',       path: '/ledger/investors',      icon: '💰' },
-    ],
-  },
-  {
-    header: 'স্টক',
-    links: [
-      { label: 'পণ্য স্টক',    path: '/stock/products',      icon: '📦' },
-      { label: 'কাঁচামাল',     path: '/stock/materials',     icon: '🧱' },
-      { label: 'পেন্ডিং রেট',  path: '/stock/pending-rates', icon: '⏳' },
+      { label: 'পেন্ডিং রেট',      path: '/stock/pending-rates',   icon: '⏳' },
+      { label: 'রিটার্ন তালিকা',   path: '/returns',               icon: '↩' },
     ],
   },
   {
     header: 'রিপোর্ট',
     links: [
-      { label: 'P&L',       path: '/reports/pl',         icon: '📊' },
-      { label: 'উৎপাদন',    path: '/reports/production', icon: '🏭' },
-      { label: 'পেরোল',     path: '/reports/payroll',    icon: '💼' },
-      { label: 'সম্পদ',     path: '/reports/assets',     icon: '🏗️' },
+      { label: 'ক্যাশবুক রিপোর্ট', path: '/ledger/cashbook-report', icon: '📊' },
+      { label: 'সম্পদ',            path: '/reports/assets',         icon: '🏗️' },
     ],
   },
   {
     header: 'কাজ',
     links: [
-      { label: 'আমার কাজ',           path: '/tasks',          icon: '✅' },
-      { label: 'ক্যালেন্ডার',         path: '/tasks/calendar', icon: '📅' },
-      { label: 'সব কাজ (অ্যাডমিন)',  path: '/admin/tasks',    icon: '📋' },
+      { label: 'আমার কাজ',          path: '/tasks',          icon: '✅' },
+      { label: 'ক্যালেন্ডার',        path: '/tasks/calendar', icon: '📅' },
+      { label: 'সব কাজ (অ্যাডমিন)', path: '/admin/tasks',    icon: '📋' },
     ],
   },
   {
     header: 'অ্যাডমিন',
     links: [
-      { label: 'ব্যবহারকারী',      path: '/admin/users',   icon: '👥' },
-      { label: 'মাস্টার ডেটা',     path: '/admin/master',  icon: '🗂' },
-      { label: 'ঋণ ব্যবস্থাপনা',   path: '/admin/loans',   icon: '💳' },
-      { label: 'সম্পদ ব্যবস্থাপনা', path: '/admin/assets', icon: '🏭' },
-      { label: 'ব্যাকআপ',          path: '/admin/backup',  icon: '📥' },
-      { label: 'নির্দেশিকা',        path: '/help',          icon: '📖' },
+      { label: 'ব্যবহারকারী',  path: '/admin/users',   icon: '👥' },
+      { label: 'মাস্টার ডেটা', path: '/admin/master',  icon: '🗂' },
+      { label: 'ব্যাকআপ',      path: '/admin/backup',  icon: '📥' },
+      { label: 'নির্দেশিকা',    path: '/help',          icon: '📖' },
     ],
   },
 ]
@@ -109,8 +89,8 @@ export default function SuperAdminDesktopLayout({ children }: Props) {
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">🏭</span>
             <div>
-              <p className="text-white font-bold text-base leading-tight">AMA Metal</p>
-              <p className="text-green-400 text-xs">জিআই ওয়্যার ফ্যাক্টরি</p>
+              <p className="text-white font-bold text-base leading-tight">MA Market</p>
+              <p className="text-green-400 text-xs">মার্কেট লেজার</p>
             </div>
           </div>
         </div>

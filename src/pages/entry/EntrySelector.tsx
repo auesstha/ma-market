@@ -78,69 +78,34 @@ interface EntryItem {
 
 // ── All entry items ───────────────────────────────────────────────────────────
 const ALL_ENTRIES: EntryItem[] = [
-  // A: বিক্রয় ও ক্রয়
+  // A: বিক্রয়
   { key: 'smart_sales',          label: 'পণ্য বিক্রয়',                labelEn: 'Smart Sales',           aliases: ['বিক্রয়','sales','sale','বিক্রি','invoice'], path: '/entry/sales',                      icon: '🛍️', module: 'customers', color: 'bg-green-700',  textColor: 'text-white' },
-  { key: 'smart_purchase',       label: 'পণ্য ক্রয়',                  labelEn: 'Smart Purchase',         aliases: ['ক্রয়','purchase','buy','কিনুন'],             path: '/entry/purchase',                   icon: '🛒', module: 'suppliers', color: 'bg-red-700',    textColor: 'text-white' },
   { key: 'new_order',            label: 'নতুন অর্ডার',                 labelEn: 'New Order',              aliases: ['order','অর্ডার'],                            path: '/orders/new',                       icon: '📋', module: 'customers' },
   { key: 'order_list',           label: 'অর্ডার তালিকা',               labelEn: 'Order List',             aliases: ['order list','অর্ডার তালিকা'],                path: '/orders',                           icon: '📃', module: 'customers' },
-  { key: 'sales_return',         label: 'বিক্রয় ফেরত',                labelEn: 'Sales Return',           aliases: ['return','ফেরত'],                             path: '/entry/cashbook?type=sales_return', icon: '↩️', module: 'customers' },
+  { key: 'sales_return',         label: 'বিক্রয় ফেরত',                labelEn: 'Sales Return',           aliases: ['return','ফেরত'],                             path: '/entry/sales-return',               icon: '↩️', module: 'customers' },
   // B: টাকা গ্রহণ / রসিদ
-  { key: 'customer_collection',  label: 'ক্রেতা আদায়',                labelEn: 'Customer Collection',   aliases: ['collection','আদায়','receive','ক্রেতা'],     path: '/entry/cashbook?type=customer_collection', icon: '💵', module: 'customers', color: 'bg-emerald-600', textColor: 'text-white' },
-  { key: 'customer_advance',     label: 'ক্রেতা অগ্রিম',               labelEn: 'Customer Advance',      aliases: ['advance','অগ্রিম','ক্রেতা'],                 path: '/entry/cashbook?type=customer_advance',    icon: '⬆️', module: 'customers' },
+  { key: 'customer_collection',  label: 'দোকান আদায়',                 labelEn: 'Shop Collection',       aliases: ['collection','আদায়','receive','ক্রেতা'],     path: '/entry/cashbook?type=customer_collection', icon: '💵', module: 'customers', color: 'bg-emerald-600', textColor: 'text-white' },
+  { key: 'customer_advance',     label: 'দোকান অগ্রিম',                labelEn: 'Shop Advance',          aliases: ['advance','অগ্রিম','ক্রেতা'],                 path: '/entry/cashbook?type=customer_advance',    icon: '⬆️', module: 'customers' },
   { key: 'other_income',         label: 'অন্যান্য আয়',                labelEn: 'Other Income',          aliases: ['income','আয়'],                               path: '/entry/cashbook?type=other_income',        icon: '📈', module: 'cashbook' },
   { key: 'other_receipt',        label: 'অন্যান্য রসিদ',               labelEn: 'Other Receipt',         aliases: ['receipt','রসিদ'],                            path: '/entry/cashbook?type=other_receipt',       icon: '🧾', module: 'cashbook' },
   // C: পরিশোধ ও খরচ
-  { key: 'purchase_payment',     label: 'সরবরাহকারী পরিশোধ',          labelEn: 'Supplier Payment',      aliases: ['supplier','payment','পরিশোধ','সাপ্লায়ার'], path: '/entry/cashbook?type=purchase_payment',    icon: '💸', module: 'suppliers', color: 'bg-orange-600', textColor: 'text-white' },
-  { key: 'supplier_advance',     label: 'সরবরাহকারী অগ্রিম',          labelEn: 'Supplier Advance',      aliases: ['supplier advance','সরবরাহকারী'],             path: '/entry/cashbook?type=supplier_advance',    icon: '⬇️', module: 'suppliers' },
   { key: 'expense',              label: 'ব্যয়',                        labelEn: 'Expense',               aliases: ['খরচ','expense','ব্যয়'],                      path: '/entry/cashbook?type=expense',             icon: '📤', module: 'cashbook',  color: 'bg-rose-600',   textColor: 'text-white' },
   { key: 'maintenance_expense',  label: 'রক্ষণাবেক্ষণ ব্যয়',          labelEn: 'Maintenance',           aliases: ['maintenance','মেরামত','রক্ষণাবেক্ষণ'],      path: '/entry/cashbook?type=maintenance_expense', icon: '🔧', module: 'cashbook' },
   { key: 'other_expense',        label: 'অন্যান্য ব্যয়',               labelEn: 'Other Expense',         aliases: ['other expense','অন্যান্য'],                  path: '/entry/cashbook?type=other_expense',       icon: '🗂️', module: 'cashbook' },
   { key: 'other_payment',        label: 'অন্যান্য পরিশোধ',             labelEn: 'Other Payment',         aliases: ['other payment'],                             path: '/entry/cashbook?type=other_payment',       icon: '💳', module: 'cashbook' },
-  // D: শ্রমিক ও মজুরি
-  { key: 'daily_attendance',     label: 'দৈনিক হাজিরা',               labelEn: 'Daily Attendance',      aliases: ['হাজিরা','attendance','daily'],               path: '/entry/daily-attendance',                  icon: '📅', module: 'workers_payroll', color: 'bg-blue-700', textColor: 'text-white' },
-  { key: 'wage_bill',            label: 'মজুরি বিল',                   labelEn: 'Wage Bill',             aliases: ['wage bill','মজুরি','বেতন','salary'],         path: '/payroll/wage-bill',                       icon: '📊', module: 'workers_payroll' },
-  { key: 'wage_payment',         label: 'মজুরি প্রদান',                labelEn: 'Wage Payment',          aliases: ['wage','মজুরি','payment'],                    path: '/entry/cashbook?type=wage_payment',         icon: '💰', module: 'workers_payroll', color: 'bg-slate-700', textColor: 'text-white' },
-  { key: 'worker_advance',       label: 'শ্রমিক অগ্রিম',               labelEn: 'Worker Advance',        aliases: ['advance','অগ্রিম','শ্রমিক'],                 path: '/entry/cashbook?type=worker_advance',      icon: '🔼', module: 'workers_payroll' },
-  { key: 'worker_bonus',         label: 'শ্রমিক বোনাস',                labelEn: 'Worker Bonus',          aliases: ['bonus','বোনাস'],                             path: '/entry/cashbook?type=worker_bonus',         icon: '🎁', module: 'workers_payroll' },
-  { key: 'worker_donation',      label: 'শ্রমিক অনুদান',               labelEn: 'Worker Grant',          aliases: ['donation','অনুদান','grant'],                 path: '/entry/cashbook?type=worker_donation',      icon: '🤝', module: 'workers_payroll' },
-  { key: 'outside_labour',       label: 'বাইরের শ্রমিক বিল',          labelEn: 'External Labour',       aliases: ['outside','labour','শ্রমিক','বাইরের'],        path: '/entry/outside-labour',                    icon: '👷', module: 'outside_labour' },
-  { key: 'outside_labour_payment', label: 'বাইরের শ্রম পরিশোধ',       labelEn: 'External Labour Payment', aliases: ['outside labour payment'],               path: '/entry/cashbook?type=outside_labour_payment', icon: '💲', module: 'outside_labour' },
-  { key: 'outside_labour_advance', label: 'বাইরের শ্রম অগ্রিম',        labelEn: 'External Labour Advance', aliases: ['outside labour advance'],               path: '/entry/cashbook?type=outside_labour_advance', icon: '⏫', module: 'outside_labour' },
-  // E: উৎপাদন ও স্টক
-  { key: 'production',           label: 'উৎপাদন',                      labelEn: 'Production',            aliases: ['production','উৎপাদন','manufacture'],        path: '/entry/production',                        icon: '🏭', module: 'production', color: 'bg-teal-700', textColor: 'text-white' },
-  { key: 'material_purchase',    label: 'কাঁচামাল ক্রয়',               labelEn: 'Material Purchase',     aliases: ['zinc','জিঙ্ক','সীসা','lead','material','কাঁচামাল','purchase','ক্রয়'], path: '/entry/cashbook?type=material_purchase', icon: '🧪', module: 'stock' },
-  { key: 'material_issue',       label: 'কাঁচামাল ইস্যু',              labelEn: 'Raw Material Issue',    aliases: ['material','কাঁচামাল','issue','ইস্যু'],       path: '/entry/cashbook?type=material_issue',      icon: '📦', module: 'stock' },
-  { key: 'physical_count',       label: 'ফিজিক্যাল স্টক গণনা',         labelEn: 'Physical Count',        aliases: ['stock','count','গণনা','physical'],           path: '/entry/physical-count',                    icon: '🔢', module: 'stock' },
-  { key: 'job_work_issue',       label: 'জব ওয়ার্ক ইস্যু',            labelEn: 'Job Work Issue',        aliases: ['job work','জব ওয়ার্ক','issue'],             path: '/entry/cashbook?type=job_work_issue',      icon: '📤', module: 'production' },
-  { key: 'job_work_return',      label: 'জব ওয়ার্ক ফেরত',             labelEn: 'Job Work Return',       aliases: ['job work return','ফেরত'],                    path: '/entry/cashbook?type=job_work_return',     icon: '📥', module: 'production' },
-  // F: ইনভেস্টর, ঋণ ও কিস্তি
-  { key: 'investor_capital_receipt', label: 'বিনিয়োগ মূলধন গ্রহণ',  labelEn: 'Investor Capital',      aliases: ['investor','বিনিয়োগ','capital','মূলধন'],     path: '/entry/cashbook?type=investor_capital_receipt', icon: '🏦', module: 'loans' },
-  { key: 'investor_return_payment',  label: 'বিনিয়োগকারী রিটার্ন',  labelEn: 'Investor Return',       aliases: ['investor return','রিটার্ন'],                 path: '/entry/cashbook?type=investor_return_payment',  icon: '📉', module: 'loans' },
-  { key: 'investor_capital_refund',  label: 'বিনিয়োগ মূলধন ফেরত',   labelEn: 'Capital Refund',        aliases: ['refund','মূলধন ফেরত'],                       path: '/entry/cashbook?type=investor_capital_refund',  icon: '🔄', module: 'loans' },
-  { key: 'loan_received',            label: 'ঋণ গ্রহণ',               labelEn: 'Loan Received',         aliases: ['loan','ঋণ','borrow'],                        path: '/entry/cashbook?type=loan_received',           icon: '💼', module: 'loans' },
-  { key: 'loan_installment',         label: 'ঋণ কিস্তি',              labelEn: 'Loan Installment',      aliases: ['installment','কিস্তি','ঋণ','loan'],          path: '/entry/cashbook?type=loan_installment',        icon: '📆', module: 'loans' },
-  // G: পরিবহন, ভাটি ও জব ওয়ার্ক
-  { key: 'trip',                 label: 'ট্রিপ রেজিস্টার',             labelEn: 'Trip Register',         aliases: ['trip','ট্রিপ','transport','পরিবহন'],         path: '/entry/trip',                              icon: '🚛', module: 'trips' },
-  { key: 'bhatti',               label: 'ভাটি পাঠানো/আনা',            labelEn: 'Bhatti Dispatch',       aliases: ['bhatti','ভাটি','furnace'],                   path: '/entry/bhatti',                            icon: '🔥', module: 'bhatti' },
-  { key: 'job_work_payment',     label: 'জব ওয়ার্ক পরিশোধ',          labelEn: 'Job Work Payment',      aliases: ['job work payment','পরিশোধ'],                 path: '/entry/cashbook?type=job_work_payment',     icon: '🛠️', module: 'cashbook' },
-  // H: সমন্বয় ও বিশেষ এন্ট্রি
-  { key: 'purchase_discount',    label: 'ক্রয় ছাড়',                  labelEn: 'Purchase Discount',     aliases: ['discount','ছাড়','purchase'],                 path: '/entry/cashbook?type=purchase_discount',   icon: '🏷️', module: 'suppliers' },
+  // D: সমন্বয় ও বিশেষ এন্ট্রি
   { key: 'sales_discount',       label: 'বিক্রয় ছাড়',                labelEn: 'Sales Discount',        aliases: ['sales discount','ছাড়'],                      path: '/entry/cashbook?type=sales_discount',      icon: '🎫', module: 'customers' },
-  { key: 'worker_advance_adjustment', label: 'অগ্রিম সমন্বয়',        labelEn: 'Advance Adjustment',    aliases: ['adjustment','সমন্বয়'],                       path: '/entry/cashbook?type=worker_advance_adjustment', icon: '⚖️', module: 'workers_payroll' },
   { key: 'opening_balance',      label: 'প্রারম্ভিক ব্যালেন্স',        labelEn: 'Opening Balance',       aliases: ['opening','প্রারম্ভিক','balance'],            path: '/entry/cashbook?type=opening_balance',     icon: '🗄️', module: 'cashbook' },
 ]
 
 // ── Quick entry keys (shown as prominent top cards) ───────────────────────────
 const QUICK_ENTRY_KEYS = [
   'smart_sales',
-  'smart_purchase',
-  'expense',
   'customer_collection',
-  'purchase_payment',
-  'production',
-  'daily_attendance',
+  'expense',
   'new_order',
-  'wage_payment',
+  'sales_return',
+  'sales_discount',
 ]
 
 // ── Accordion category definitions ───────────────────────────────────────────
@@ -154,11 +119,11 @@ interface AccordionCat {
 
 const ACCORDION_CATS: AccordionCat[] = [
   {
-    id: 'sales_purchase',
-    label: 'বিক্রয় ও ক্রয়',
+    id: 'sales',
+    label: 'বিক্রয়',
     icon: '🛍️',
     iconBg: 'bg-green-100',
-    keys: ['smart_sales','smart_purchase','new_order','order_list','sales_return'],
+    keys: ['smart_sales','new_order','order_list','sales_return','sales_discount'],
   },
   {
     id: 'receipts',
@@ -172,42 +137,14 @@ const ACCORDION_CATS: AccordionCat[] = [
     label: 'পরিশোধ ও খরচ',
     icon: '📤',
     iconBg: 'bg-red-100',
-    keys: ['purchase_payment','supplier_advance','expense','maintenance_expense','other_expense','other_payment'],
-  },
-  {
-    id: 'workers',
-    label: 'শ্রমিক ও মজুরি',
-    icon: '👷',
-    iconBg: 'bg-blue-100',
-    keys: ['daily_attendance','wage_bill','wage_payment','worker_advance','worker_bonus','worker_donation','outside_labour','outside_labour_payment','outside_labour_advance'],
-  },
-  {
-    id: 'production',
-    label: 'উৎপাদন ও স্টক',
-    icon: '🏭',
-    iconBg: 'bg-teal-100',
-    keys: ['production','material_purchase','material_issue','physical_count','job_work_issue','job_work_return'],
-  },
-  {
-    id: 'finance',
-    label: 'ইনভেস্টর, ঋণ ও কিস্তি',
-    icon: '🏦',
-    iconBg: 'bg-indigo-100',
-    keys: ['investor_capital_receipt','investor_return_payment','investor_capital_refund','loan_received','loan_installment'],
-  },
-  {
-    id: 'transport',
-    label: 'পরিবহন, ভাটি ও জব ওয়ার্ক',
-    icon: '🚛',
-    iconBg: 'bg-orange-100',
-    keys: ['trip','bhatti','job_work_payment'],
+    keys: ['expense','maintenance_expense','other_expense','other_payment'],
   },
   {
     id: 'adjustments',
     label: 'সমন্বয় ও বিশেষ এন্ট্রি',
     icon: '⚖️',
     iconBg: 'bg-purple-100',
-    keys: ['purchase_discount','sales_discount','worker_advance_adjustment','opening_balance'],
+    keys: ['opening_balance'],
   },
 ]
 
@@ -368,9 +305,9 @@ export default function EntrySelector() {
           {/* Brand row */}
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center font-black text-sm">🏭</div>
+              <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center font-black text-sm">🏪</div>
               <div>
-                <p className="text-xs text-green-200 leading-none">AMA Metal</p>
+                <p className="text-xs text-green-200 leading-none">MA Market</p>
                 <p className="text-sm font-black leading-tight">স্মার্ট এন্ট্রি সেন্টার</p>
               </div>
             </div>

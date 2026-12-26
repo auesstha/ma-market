@@ -77,11 +77,11 @@ export default function InstallPrompt() {
             {/* App icon */}
             <img
               src="/icons/icon-192.png"
-              alt="AMA Metal"
+              alt="MA Market"
               className="w-12 h-12 rounded-2xl flex-shrink-0 shadow-md"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold leading-tight">AMA Metal হিসাব</p>
+              <p className="text-sm font-bold leading-tight">MA Market হিসাব</p>
               <p className="text-xs text-green-300 mt-0.5">হোম স্ক্রিনে ইনস্টল করুন</p>
             </div>
             <button
@@ -123,7 +123,7 @@ export default function InstallPrompt() {
           <div className="flex items-start gap-3 px-4 pt-4 pb-2">
             <img
               src="/icons/icon-192.png"
-              alt="AMA Metal"
+              alt="MA Market"
               className="w-12 h-12 rounded-2xl flex-shrink-0 shadow-md mt-0.5"
             />
             <div className="flex-1 min-w-0">

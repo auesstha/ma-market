@@ -155,7 +155,7 @@ export function exportFullBackup(
 
   // ── Info sheet ──────────────────────────────────────────────────────────
   const infoWs = XLSX.utils.json_to_sheet([
-    { বিষয়: 'কোম্পানি',              মান: 'AMA METAL — জিআই ওয়্যার ফ্যাক্টরি, বাংলাদেশ' },
+    { বিষয়: 'কোম্পানি',              মান: 'MA MARKET — মার্কেট লেজার' },
     { বিষয়: 'ব্যাকআপ তৈরির সময়',    মান: meta.generatedAt },
     { বিষয়: 'অ্যাপ্লিকেশন সংস্করণ', মান: meta.version },
     { বিষয়: 'মোট রেকর্ড',           মান: String(meta.totalRecords) },
