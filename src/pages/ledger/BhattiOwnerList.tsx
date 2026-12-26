@@ -46,12 +46,6 @@ export default function BhattiOwnerList() {
           </svg>
         </button>
         <h1 className="text-lg font-bold flex-1">ভাট্টি মালিক</h1>
-        <button
-          onClick={() => navigate('/entry/bhatti')}
-          className="text-xs text-orange-200 border border-orange-500 px-2 py-1 rounded-lg"
-        >
-          + পাঠান
-        </button>
       </div>
 
       <div className="bg-white border-b border-gray-200 px-4 py-3">

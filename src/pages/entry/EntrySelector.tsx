@@ -55,9 +55,8 @@ const ENTRY_MODULE: Record<EntryKey, string> = {
   investor_capital_receipt:    'loans',
   investor_return_payment:     'loans',
   investor_capital_refund:     'loans',
-  // Trips & bhatti
+  // Trips
   trip:                        'trips',
-  bhatti:                      'bhatti',
 }
 
 interface EntryItem {
