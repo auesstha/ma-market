@@ -49,7 +49,19 @@ export default {
     }
 
     // All other requests → static SPA assets
-    return env.ASSETS.fetch(request)
+    const assetRes = await env.ASSETS.fetch(request)
+
+    // If asset not found, serve the SPA shell (client-side routing)
+    if (assetRes.status === 404) {
+      const spaUrl = new URL('/client/index.html', url.origin)
+      const spaRes = await env.ASSETS.fetch(new Request(spaUrl.toString(), request))
+      return new Response(spaRes.body, {
+        status: 200,
+        headers: spaRes.headers,
+      })
+    }
+
+    return assetRes
   },
 }
 
