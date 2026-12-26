@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { supabase } from '../../supabase'
 import MobileLayout from '../../components/layout/MobileLayout'
 import { formatBDT } from '../../utils/formatBDT'
+import { exportToExcel } from '../../utils/exportUtils'
 import PrintStatement from '../../components/print/PrintStatement'
 import EvidenceViewer from '../../components/evidence/EvidenceViewer'
 import type { PrintColumn, PrintRow, SummaryItem } from '../../components/print/PrintStatement'
@@ -29,6 +30,7 @@ interface TxnDetail {
   payment_account: string | null
   product_name: string | null
   product_code: string | null
+  product_id: string | null
   reference: string | null
 }
 
@@ -40,7 +42,7 @@ interface PartyInfo {
   credit_limit: number
 }
 
-type FilterType = 'all' | 'sale' | 'payment' | 'opening_balance'
+type DatePreset = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'prev_month' | 'custom'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -64,7 +66,19 @@ const TYPE_STYLE: Record<string, { bg: string; text: string; border: string; acc
   opening_balance:      { bg: 'bg-gray-50',   text: 'text-gray-600',   border: 'border-gray-200',   accent: 'bg-gray-400',   icon: '📂' },
 }
 
+const TXN_TYPE_GROUPS: { key: string; label: string; types: string[] }[] = [
+  { key: 'sale',            label: 'বিক্রয়',   types: ['sale'] },
+  { key: 'collection',      label: 'আদায়',     types: ['customer_collection', 'cash_sale_collection', 'customer_advance'] },
+  { key: 'discount',        label: 'ছাড়',      types: ['sales_discount'] },
+  { key: 'return',          label: 'ফেরত',     types: ['sales_return'] },
+  { key: 'opening_balance', label: 'প্রারম্ভিক', types: ['opening_balance'] },
+]
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+function todayDhaka() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })
+}
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -74,6 +88,43 @@ function fmtMonth(iso: string) {
 }
 function fmtNum(n: number) {
   return n.toLocaleString('bn-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+function getPresetDates(preset: DatePreset): { start: string; end: string } | null {
+  const today = todayDhaka()
+  if (preset === 'today')   return { start: today, end: today }
+  if (preset === 'yesterday') {
+    const d = new Date(today); d.setDate(d.getDate() - 1)
+    const y = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })
+    return { start: y, end: y }
+  }
+  if (preset === 'week') {
+    const d = new Date(today)
+    const day = d.getDay()
+    // Week: Saturday–Friday
+    const satOffset = (day + 1) % 7   // days since last Saturday
+    const sat = new Date(d); sat.setDate(d.getDate() - satOffset)
+    return {
+      start: sat.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }),
+      end: today,
+    }
+  }
+  if (preset === 'month') {
+    return { start: today.substring(0, 7) + '-01', end: today }
+  }
+  if (preset === 'prev_month') {
+    const d = new Date(today)
+    d.setDate(1); d.setMonth(d.getMonth() - 1)
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const lastDay = new Date(y, d.getMonth() + 1, 0).getDate()
+    return { start: `${y}-${m}-01`, end: `${y}-${m}-${lastDay}` }
+  }
+  return null
+}
+
+function slugify(s: string) {
+  return s.replace(/[^a-zA-Z0-9]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').substring(0, 30)
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -87,7 +138,17 @@ export default function CustomerDetail() {
   const [details, setDetails] = useState<Record<string, TxnDetail>>({})
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState<string | null>(null)
-  const [filter,  setFilter]  = useState<FilterType>('all')
+
+  // ── Filter state ─────────────────────────────────────────────────────────────
+  const [datePreset,        setDatePreset]        = useState<DatePreset>('all')
+  const [customStart,       setCustomStart]       = useState('')
+  const [customEnd,         setCustomEnd]         = useState('')
+  const [selectedTxnGroups, setSelectedTxnGroups] = useState<string[]>([])  // empty = all
+  const [selectedProducts,  setSelectedProducts]  = useState<string[]>([])  // empty = all
+  const [showFilterPanel,   setShowFilterPanel]   = useState(false)
+  const [showPrintDialog,   setShowPrintDialog]   = useState(false)
+  const [checkedIds,        setCheckedIds]        = useState<Set<string>>(new Set())
+  const [selectMode,        setSelectMode]        = useState(false)
 
   const fetchData = useCallback(async () => {
     if (!id) return
@@ -114,7 +175,7 @@ export default function CustomerDetail() {
     if (txnIds.length > 0) {
       const { data: txnData } = await supabase
         .from('transactions')
-        .select('id, qty_in_kg, qty_out_kg, rate, discount, bundle_count, reference, payment_accounts(name), products(name,code)')
+        .select('id, qty_in_kg, qty_out_kg, rate, discount, bundle_count, reference, product_id, payment_accounts(name), products(name,code)')
         .in('id', txnIds)
       if (txnData) {
         const map: Record<string, TxnDetail> = {}
@@ -126,6 +187,7 @@ export default function CustomerDetail() {
             discount:        d.discount,
             bundle_count:    d.bundle_count,
             reference:       d.reference,
+            product_id:      d.product_id ?? null,
             payment_account: (d.payment_accounts as unknown as { name: string } | null)?.name ?? null,
             product_name:    (d.products as unknown as { name: string; code: string } | null)?.name ?? null,
             product_code:    (d.products as unknown as { name: string; code: string } | null)?.code ?? null,
@@ -139,8 +201,16 @@ export default function CustomerDetail() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  // ── Derived totals ──────────────────────────────────────────────────────────
+  // ── Running balance (full history) ──────────────────────────────────────────
+  const rowsWithBalance = useMemo(() => {
+    let running = 0
+    return rows.map(r => {
+      running += Number(r.debit ?? 0) - Number(r.credit ?? 0)
+      return { ...r, running_balance: running }
+    })
+  }, [rows])
 
+  // ── Derived totals (full history) ───────────────────────────────────────────
   const totalSales      = rows.filter(r => r.entry_type === 'sale').reduce((s, r) => s + Number(r.debit ?? 0), 0)
   const totalCollected  = rows.filter(r => r.entry_type === 'customer_collection' || r.entry_type === 'cash_sale_collection').reduce((s, r) => s + Number(r.credit ?? 0), 0)
   const totalDiscounts  = rows.filter(r => r.entry_type === 'sales_discount').reduce((s, r) => s + Number(r.credit ?? 0), 0)
@@ -156,21 +226,141 @@ export default function CustomerDetail() {
   const firstDate       = datedRows[0]?.entry_date ?? null
   const lastDate        = datedRows[datedRows.length - 1]?.entry_date ?? null
 
-  // ── Running balance + filter ────────────────────────────────────────────────
+  // ── Available products (from details) ─────────────────────────────────────
+  const availableProducts = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const d of Object.values(details)) {
+      if (d.product_id && d.product_name && !map.has(d.product_id)) {
+        map.set(d.product_id, d.product_name + (d.product_code ? ` (${d.product_code})` : ''))
+      }
+    }
+    return map
+  }, [details])
 
-  let running = 0
-  const rowsWithBalance = rows.map(r => {
-    running += Number(r.debit ?? 0) - Number(r.credit ?? 0)
-    return { ...r, running_balance: running }
-  })
+  // ── Active filter dates ────────────────────────────────────────────────────
+  const activeDates = useMemo(() => {
+    if (datePreset === 'custom') {
+      return customStart && customEnd ? { start: customStart, end: customEnd } : null
+    }
+    return getPresetDates(datePreset)
+  }, [datePreset, customStart, customEnd])
 
-  const filtered = rowsWithBalance.filter(r => {
-    if (filter === 'all')             return true
-    if (filter === 'sale')            return r.entry_type === 'sale'
-    if (filter === 'payment')         return ['customer_collection', 'cash_sale_collection', 'customer_advance', 'sales_discount', 'sales_return'].includes(r.entry_type)
-    if (filter === 'opening_balance') return r.entry_type === 'opening_balance'
-    return true
-  })
+  const hasDateFilter    = activeDates !== null
+  const hasProductFilter = selectedProducts.length > 0
+  const hasTxnFilter     = selectedTxnGroups.length > 0
+  const hasAnyFilter     = hasDateFilter || hasProductFilter || hasTxnFilter
+
+  // ── Allowed entry types from selected groups ───────────────────────────────
+  const allowedTypes = useMemo(() => {
+    if (selectedTxnGroups.length === 0) return null
+    return selectedTxnGroups.flatMap(g => TXN_TYPE_GROUPS.find(x => x.key === g)?.types ?? [])
+  }, [selectedTxnGroups])
+
+  // ── Filtered rows ──────────────────────────────────────────────────────────
+  const filteredRows = useMemo(() => {
+    return rowsWithBalance.filter(r => {
+      if (activeDates && r.entry_date < activeDates.start) return false
+      if (activeDates && r.entry_date > activeDates.end)   return false
+      if (allowedTypes && !allowedTypes.includes(r.entry_type)) return false
+      if (hasProductFilter) {
+        const det = details[r.id]
+        if (!det?.product_id || !selectedProducts.includes(det.product_id)) return false
+      }
+      return true
+    })
+  }, [rowsWithBalance, activeDates, allowedTypes, hasProductFilter, selectedProducts, details])
+
+  // ── Opening balance for date range ────────────────────────────────────────
+  const openingBalanceForRange = useMemo(() => {
+    if (!activeDates) return null
+    const before = rowsWithBalance.filter(r => r.entry_date < activeDates.start)
+    return before.length > 0 ? before[before.length - 1].running_balance : 0
+  }, [rowsWithBalance, activeDates])
+
+  // ── Filtered totals (from filteredRows, not full history) ─────────────────
+  const filteredTotals = useMemo(() => {
+    const sales      = filteredRows.filter(r => r.entry_type === 'sale').reduce((s, r) => s + Number(r.debit ?? 0), 0)
+    const collected  = filteredRows.filter(r => ['customer_collection','cash_sale_collection'].includes(r.entry_type)).reduce((s, r) => s + Number(r.credit ?? 0), 0)
+    const discounts  = filteredRows.filter(r => r.entry_type === 'sales_discount').reduce((s, r) => s + Number(r.credit ?? 0), 0)
+    const advances   = filteredRows.filter(r => r.entry_type === 'customer_advance').reduce((s, r) => s + Number(r.credit ?? 0), 0)
+    const returns    = filteredRows.filter(r => r.entry_type === 'sales_return').reduce((s, r) => s + Number(r.credit ?? 0), 0)
+    const kg         = filteredRows.reduce((s, r) => s + Number(details[r.id]?.qty_out_kg ?? 0), 0)
+    const invoices   = new Set(filteredRows.map(r => details[r.id]?.reference).filter(Boolean)).size
+    const lines      = filteredRows.filter(r => r.entry_type === 'sale').length
+    return { sales, collected, discounts, advances, returns, kg, invoices, lines }
+  }, [filteredRows, details])
+
+  // ── Report title ──────────────────────────────────────────────────────────
+  const reportTitle = useMemo(() => {
+    if (selectedTxnGroups.length === 1) {
+      const map: Record<string, string> = {
+        sale:            'পণ্য সরবরাহ বিবৃতি',
+        collection:      'আদায় বিবৃতি',
+        discount:        'ছাড় বিবৃতি',
+        return:          'ফেরত বিবৃতি',
+        opening_balance: 'প্রারম্ভিক ব্যালেন্স',
+      }
+      return map[selectedTxnGroups[0]] ?? 'ক্রেতা স্টেটমেন্ট'
+    }
+    if (hasProductFilter)                   return 'পণ্য সরবরাহ বিবৃতি'
+    if (hasDateFilter && !hasTxnFilter)     return 'তারিখ-ভিত্তিক স্টেটমেন্ট'
+    return 'ক্রেতা স্টেটমেন্ট'
+  }, [selectedTxnGroups, hasProductFilter, hasDateFilter, hasTxnFilter])
+
+  // ── Excel export ──────────────────────────────────────────────────────────
+  function handleExcelExport() {
+    const printSource = selectMode && checkedIds.size > 0
+      ? filteredRows.filter(r => checkedIds.has(r.id))
+      : filteredRows
+
+    const data = printSource.map(r => {
+      const det = details[r.id]
+      const qty = det?.qty_out_kg ?? det?.qty_in_kg ?? null
+      return {
+        তারিখ:          r.entry_date,
+        লেনদেন_নং:      r.txn_no,
+        ধরন:            ENTRY_TYPE_BN[r.entry_type] ?? r.entry_type,
+        পণ্য:           det?.product_name ?? '',
+        কোড:            det?.product_code ?? '',
+        পরিমাণ_কেজি:   qty ?? '',
+        রেট:            det?.rate ?? '',
+        মোট:            r.debit  > 0 ? r.debit  : '',
+        ক্রেডিট:        r.credit > 0 ? r.credit : '',
+        নগদ_ব্যাংক:    det?.payment_account ?? '',
+        রেফারেন্স:      det?.reference ?? '',
+        বিবরণ:          r.description ?? '',
+        চলমান_ব্যালেন্স: r.running_balance,
+      }
+    })
+
+    const partySlug   = slugify(party?.name ?? 'party')
+    const dateRange   = activeDates ? `_${activeDates.start}_to_${activeDates.end}` : ''
+    const productSlug = hasProductFilter && selectedProducts.length === 1
+      ? '_' + slugify(availableProducts.get(selectedProducts[0]) ?? '')
+      : ''
+    exportToExcel(data, `MA_Market_${partySlug}${productSlug}${dateRange}`, 'লেজার')
+  }
+
+  // ── Print row source ──────────────────────────────────────────────────────
+  const printSource = selectMode && checkedIds.size > 0
+    ? filteredRows.filter(r => checkedIds.has(r.id))
+    : filteredRows
+
+  // ── Toggle helpers ────────────────────────────────────────────────────────
+  function toggleTxnGroup(key: string) {
+    setSelectedTxnGroups(prev => prev.includes(key) ? prev.filter(x => x !== key) : [...prev, key])
+  }
+  function toggleProduct(pid: string) {
+    setSelectedProducts(prev => prev.includes(pid) ? prev.filter(x => x !== pid) : [...prev, pid])
+  }
+  function toggleCheck(id: string) {
+    setCheckedIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
+  }
+  function resetFilters() {
+    setDatePreset('all'); setCustomStart(''); setCustomEnd('')
+    setSelectedTxnGroups([]); setSelectedProducts([])
+    setCheckedIds(new Set()); setSelectMode(false)
+  }
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -206,15 +396,28 @@ export default function CustomerDetail() {
               </div>
             </div>
             {!loading && (
-              <button
-                onClick={() => window.print()}
-                className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center active:bg-white/30 flex-shrink-0"
-                title="প্রিন্ট করুন"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" />
-                </svg>
-              </button>
+              <div className="flex items-center gap-1.5">
+                {/* Excel export */}
+                <button
+                  onClick={handleExcelExport}
+                  className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center active:bg-white/30 flex-shrink-0"
+                  title="Excel ডাউনলোড"
+                >
+                  <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                </button>
+                {/* Print */}
+                <button
+                  onClick={() => setShowPrintDialog(true)}
+                  className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center active:bg-white/30 flex-shrink-0"
+                  title="প্রিন্ট করুন"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" />
+                  </svg>
+                </button>
+              </div>
             )}
           </div>
 
@@ -269,24 +472,168 @@ export default function CustomerDetail() {
           </div>
         )}
 
-        {/* Filter tabs */}
-        <div className="bg-white border-b border-gray-100 px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
-          {([
-            ['all',             'সব'],
-            ['sale',            'বিক্রয়'],
-            ['payment',         'আদায়'],
-            ['opening_balance', 'প্রারম্ভিক'],
-          ] as [FilterType, string][]).map(([k, l]) => (
+        {/* ── Filter bar ── */}
+        <div className="bg-white border-b border-gray-100">
+
+          {/* Quick txn-type chips + filter toggle */}
+          <div className="px-3 py-2 flex items-center gap-2">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar flex-1">
+              {TXN_TYPE_GROUPS.map(g => (
+                <button
+                  key={g.key}
+                  onClick={() => toggleTxnGroup(g.key)}
+                  className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    selectedTxnGroups.includes(g.key) ? 'bg-blue-700 text-white shadow-sm' : 'bg-gray-100 text-gray-500 active:bg-gray-200'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
             <button
-              key={k}
-              onClick={() => setFilter(k)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                filter === k ? 'bg-blue-700 text-white shadow-sm' : 'bg-gray-100 text-gray-500 active:bg-gray-200'
+              onClick={() => setShowFilterPanel(p => !p)}
+              className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                hasDateFilter || hasProductFilter ? 'bg-blue-700 text-white' : 'bg-gray-100 text-gray-500 active:bg-gray-200'
               }`}
             >
-              {l}
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 8h10M11 12h2M9 16h6" />
+              </svg>
             </button>
-          ))}
+          </div>
+
+          {/* Active filter badges */}
+          {hasAnyFilter && (
+            <div className="px-3 pb-2 flex flex-wrap gap-1.5 items-center">
+              {activeDates && (
+                <span className="text-[10px] bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
+                  📅 {activeDates.start} → {activeDates.end}
+                </span>
+              )}
+              {selectedProducts.map(pid => (
+                <span key={pid} className="text-[10px] bg-green-100 text-green-700 font-semibold px-2 py-0.5 rounded-full">
+                  🏷️ {availableProducts.get(pid) ?? pid}
+                </span>
+              ))}
+              {filteredRows.length !== rows.length && (
+                <span className="text-[10px] bg-orange-100 text-orange-700 font-semibold px-2 py-0.5 rounded-full">
+                  {filteredRows.length}/{rows.length} রেকর্ড
+                </span>
+              )}
+              <button onClick={resetFilters} className="text-[10px] text-red-500 font-semibold px-2 py-0.5 rounded-full bg-red-50">
+                × ফিল্টার মুছুন
+              </button>
+            </div>
+          )}
+
+          {/* Expanded filter panel */}
+          {showFilterPanel && (
+            <div className="px-4 pb-4 pt-2 border-t border-gray-100 space-y-4">
+
+              {/* Date presets */}
+              <div>
+                <p className="text-xs font-bold text-gray-500 mb-2">তারিখ ফিল্টার</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    ['all',        'সব'],
+                    ['today',      'আজ'],
+                    ['yesterday',  'গতকাল'],
+                    ['week',       'এই সপ্তাহ'],
+                    ['month',      'এই মাস'],
+                    ['prev_month', 'গত মাস'],
+                    ['custom',     'কাস্টম'],
+                  ] as [DatePreset, string][]).map(([k, l]) => (
+                    <button
+                      key={k}
+                      onClick={() => setDatePreset(k)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                        datePreset === k ? 'bg-blue-700 text-white' : 'bg-gray-100 text-gray-600 active:bg-gray-200'
+                      }`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                {datePreset === 'custom' && (
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-gray-500 mb-1">শুরুর তারিখ</label>
+                      <input
+                        type="date" value={customStart} onChange={e => setCustomStart(e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-gray-500 mb-1">শেষ তারিখ</label>
+                      <input
+                        type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Product filter */}
+              {availableProducts.size > 0 && (
+                <div>
+                  <p className="text-xs font-bold text-gray-500 mb-2">পণ্য ফিল্টার</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from(availableProducts.entries()).map(([pid, pname]) => (
+                      <button
+                        key={pid}
+                        onClick={() => toggleProduct(pid)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                          selectedProducts.includes(pid) ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-600 active:bg-gray-200'
+                        }`}
+                      >
+                        {pname}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Select mode toggle */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-gray-700">সিলেক্ট মোড</p>
+                  <p className="text-[10px] text-gray-400">নির্দিষ্ট লেনদেন বেছে প্রিন্ট করুন</p>
+                </div>
+                <button
+                  onClick={() => { setSelectMode(p => !p); setCheckedIds(new Set()) }}
+                  className={`w-12 h-6 rounded-full transition-colors ${selectMode ? 'bg-blue-600' : 'bg-gray-200'} relative`}
+                >
+                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${selectMode ? 'translate-x-6' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+
+              {selectMode && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setCheckedIds(new Set(filteredRows.map(r => r.id)))}
+                    className="flex-1 py-2 text-xs font-semibold bg-blue-50 text-blue-700 rounded-xl"
+                  >
+                    সব বাছাই ({filteredRows.length})
+                  </button>
+                  <button
+                    onClick={() => setCheckedIds(new Set())}
+                    className="flex-1 py-2 text-xs font-semibold bg-gray-100 text-gray-600 rounded-xl"
+                  >
+                    বাছাই মুছুন
+                  </button>
+                </div>
+              )}
+
+              {/* Close panel */}
+              <button
+                onClick={() => setShowFilterPanel(false)}
+                className="w-full py-2.5 text-xs font-bold text-white bg-blue-700 rounded-xl"
+              >
+                ফিল্টার প্রয়োগ করুন
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -307,15 +654,48 @@ export default function CustomerDetail() {
             <button onClick={fetchData} className="mt-4 px-4 py-2 bg-blue-700 text-white text-xs rounded-xl">আবার চেষ্টা করুন</button>
           </div>
 
-        ) : filtered.length === 0 ? (
+        ) : filteredRows.length === 0 ? (
           <div className="text-center py-16 text-gray-400">
             <p className="text-4xl mb-3">📋</p>
-            <p className="text-sm">কোনো লেনদেন নেই</p>
+            <p className="text-sm">{hasAnyFilter ? 'এই ফিল্টারে কোনো লেনদেন নেই' : 'কোনো লেনদেন নেই'}</p>
+            {hasAnyFilter && (
+              <button onClick={resetFilters} className="mt-3 px-4 py-2 bg-blue-700 text-white text-xs rounded-xl">ফিল্টার মুছুন</button>
+            )}
           </div>
 
         ) : (
           <>
-            {filtered.map((r, idx) => {
+            {/* Opening balance card for date range */}
+            {hasDateFilter && openingBalanceForRange !== null && !hasProductFilter && (
+              <div className="bg-gray-50 rounded-2xl border border-gray-200 px-4 py-3 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-gray-500">প্রারম্ভিক ব্যালেন্স</p>
+                  <p className="text-[10px] text-gray-400">{activeDates!.start} তারিখের আগে</p>
+                </div>
+                <div className="text-right">
+                  <p className={`text-sm font-black ${openingBalanceForRange > 0 ? 'text-blue-700' : openingBalanceForRange < 0 ? 'text-green-700' : 'text-gray-500'}`}>
+                    {openingBalanceForRange === 0 ? 'শূন্য' : formatBDT(Math.abs(openingBalanceForRange))}
+                  </p>
+                  {openingBalanceForRange !== 0 && (
+                    <p className={`text-[10px] font-semibold ${openingBalanceForRange > 0 ? 'text-blue-500' : 'text-green-500'}`}>
+                      {openingBalanceForRange > 0 ? 'পাওনা' : 'অগ্রিম'}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Select mode summary */}
+            {selectMode && checkedIds.size > 0 && (
+              <div className="bg-blue-50 rounded-2xl border border-blue-200 px-4 py-2.5 flex items-center justify-between">
+                <p className="text-xs font-semibold text-blue-700">{checkedIds.size}টি লেনদেন বাছাই করা</p>
+                <button onClick={() => setShowPrintDialog(true)} className="text-xs font-bold text-white bg-blue-700 px-3 py-1 rounded-full">
+                  প্রিন্ট
+                </button>
+              </div>
+            )}
+
+            {filteredRows.map((r, idx) => {
               const det      = details[r.id]
               const qty      = det?.qty_out_kg ?? det?.qty_in_kg ?? null
               const rate     = det?.rate ?? null
@@ -324,8 +704,9 @@ export default function CustomerDetail() {
               const isDebit  = Number(r.debit) > 0
               const theyOwe  = r.running_balance > 0
               const style    = TYPE_STYLE[r.entry_type] ?? TYPE_STYLE.opening_balance
+              const isChecked = checkedIds.has(r.id)
 
-              const prevRow  = idx > 0 ? filtered[idx - 1] : null
+              const prevRow  = idx > 0 ? filteredRows[idx - 1] : null
               const showMonth = !prevRow || fmtMonth(prevRow.entry_date) !== fmtMonth(r.entry_date)
 
               return (
@@ -343,7 +724,19 @@ export default function CustomerDetail() {
                   )}
 
                   {/* ── Transaction card ── */}
-                  <div className={`rounded-2xl border overflow-hidden shadow-sm ${style.border} bg-white`}>
+                  <div
+                    className={`rounded-2xl border overflow-hidden shadow-sm ${style.border} bg-white ${isChecked ? 'ring-2 ring-blue-500' : ''}`}
+                    onClick={selectMode ? () => toggleCheck(r.id) : undefined}
+                  >
+                    {/* Selection checkbox strip */}
+                    {selectMode && (
+                      <div className={`px-4 py-1.5 flex items-center gap-2 ${isChecked ? 'bg-blue-50' : 'bg-gray-50'}`}>
+                        <div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 ${isChecked ? 'bg-blue-700 border-blue-700' : 'border-gray-300'}`}>
+                          {isChecked && <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
+                        </div>
+                        <span className="text-[10px] font-semibold text-gray-500">{isChecked ? 'বাছাই করা হয়েছে' : 'বাছাই করুন'}</span>
+                      </div>
+                    )}
 
                     {/* Card header strip */}
                     <div className={`${style.bg} px-4 py-2.5 flex items-center justify-between gap-3`}>
@@ -441,7 +834,7 @@ export default function CustomerDetail() {
                       )}
 
                       {/* Evidence / documents */}
-                      {r.id && (
+                      {r.id && !selectMode && (
                         <EvidenceViewer module="cashbook" recordId={r.id} className="mt-1" />
                       )}
 
@@ -464,17 +857,52 @@ export default function CustomerDetail() {
               )
             })}
 
-            {/* ── Closing balance card ── */}
-            <div className={`rounded-2xl p-4 mt-2 border ${overLimit ? 'bg-red-50 border-red-200' : balance > 0 ? 'bg-blue-50 border-blue-200' : balance < 0 ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'}`}>
-              <p className="text-xs text-gray-500 font-semibold mb-3">সমাপনী হিসাব</p>
+            {/* ── Closing summary card ── */}
+            <div className={`rounded-2xl p-4 mt-2 border ${
+              hasAnyFilter ? 'bg-indigo-50 border-indigo-200' :
+              overLimit ? 'bg-red-50 border-red-200' : balance > 0 ? 'bg-blue-50 border-blue-200' : balance < 0 ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'
+            }`}>
+              <p className="text-xs text-gray-500 font-semibold mb-3">
+                {hasAnyFilter ? 'ফিল্টার করা সারসংক্ষেপ' : 'সমাপনী হিসাব'}
+              </p>
               <div className="space-y-1.5 mb-3">
-                <CalcRow label="মোট বিক্রয়"   value={formatBDT(totalSales)}        valueClass="text-blue-700 font-bold" />
-                <CalcRow label="মোট আদায়"     value={`− ${formatBDT(totalCollected)}`} valueClass="text-green-700 font-semibold" />
-                {totalDiscounts > 0 && <CalcRow label="বিক্রয় ছাড়" value={`− ${formatBDT(totalDiscounts)}`} valueClass="text-purple-700 font-semibold" />}
-                {totalAdvance   > 0 && <CalcRow label="অগ্রিম"       value={`− ${formatBDT(totalAdvance)}`}   valueClass="text-teal-700 font-semibold" />}
+                {filteredTotals.sales > 0 && (
+                  <CalcRow label={`বিক্রয় (${filteredTotals.lines} লাইন)`} value={formatBDT(filteredTotals.sales)} valueClass="text-blue-700 font-bold" />
+                )}
+                {filteredTotals.kg > 0 && (
+                  <CalcRow label="মোট কেজি" value={`${fmtNum(filteredTotals.kg)} কেজি`} valueClass="text-gray-600 font-semibold" />
+                )}
+                {filteredTotals.collected > 0 && (
+                  <CalcRow label="আদায়" value={`− ${formatBDT(filteredTotals.collected)}`} valueClass="text-green-700 font-semibold" />
+                )}
+                {filteredTotals.discounts > 0 && (
+                  <CalcRow label="বিক্রয় ছাড়" value={`− ${formatBDT(filteredTotals.discounts)}`} valueClass="text-purple-700 font-semibold" />
+                )}
+                {filteredTotals.advances > 0 && (
+                  <CalcRow label="অগ্রিম" value={`− ${formatBDT(filteredTotals.advances)}`} valueClass="text-teal-700 font-semibold" />
+                )}
+                {filteredTotals.returns > 0 && (
+                  <CalcRow label="ফেরত" value={`− ${formatBDT(filteredTotals.returns)}`} valueClass="text-orange-700 font-semibold" />
+                )}
+                {filteredTotals.invoices > 0 && (
+                  <CalcRow label="চালান সংখ্যা" value={`${filteredTotals.invoices}টি`} valueClass="text-gray-600" />
+                )}
               </div>
+
+              {/* Closing balance for date range (only when no product filter) */}
+              {hasDateFilter && !hasProductFilter && openingBalanceForRange !== null && (
+                <div className="border-t border-indigo-200 pt-3 mb-3">
+                  <div className="space-y-1.5">
+                    <CalcRow label="প্রারম্ভিক" value={formatBDT(openingBalanceForRange)} valueClass={openingBalanceForRange > 0 ? 'text-blue-700 font-semibold' : 'text-green-700 font-semibold'} />
+                    <CalcRow label="নিট পরিবর্তন" value={formatBDT(filteredTotals.sales - filteredTotals.collected - filteredTotals.discounts - filteredTotals.advances - filteredTotals.returns)} valueClass="text-gray-700 font-semibold" />
+                  </div>
+                </div>
+              )}
+
+              {/* Actual shop balance — always shown */}
               <div className={`border-t pt-3 flex items-center justify-between ${balance > 0 ? 'border-blue-200' : 'border-green-200'}`}>
                 <div>
+                  {hasAnyFilter && <p className="text-[10px] text-gray-400 mb-0.5">প্রকৃত মোট বকেয়া</p>}
                   <p className={`text-xl font-black ${balance > 0 ? 'text-blue-700' : balance < 0 ? 'text-green-700' : 'text-gray-500'}`}>
                     {balance === 0 ? 'পরিশোধিত' : formatBDT(Math.abs(balance))}
                   </p>
@@ -482,7 +910,7 @@ export default function CustomerDetail() {
                     {balance > 0 ? 'পাওনা' : balance < 0 ? 'অগ্রিম আছে' : ''}
                   </p>
                 </div>
-                {totalKg > 0 && (
+                {totalKg > 0 && !hasProductFilter && (
                   <div className="text-right">
                     <p className="text-sm font-bold text-gray-700">{fmtNum(totalKg)} কেজি</p>
                     <p className="text-[10px] text-gray-400">মোট বিক্রয়</p>
@@ -494,19 +922,82 @@ export default function CustomerDetail() {
         )}
       </div>
 
+      {/* ── Print Dialog ── */}
+      {showPrintDialog && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setShowPrintDialog(false)}>
+          <div className="bg-white w-full max-w-md rounded-t-3xl p-6 pb-8 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5" />
+            <h2 className="text-base font-black text-gray-800 mb-1">প্রিন্ট করুন</h2>
+            <p className="text-xs text-gray-400 mb-5">{reportTitle} · {party?.name}</p>
+
+            {/* Filter summary */}
+            <div className="bg-gray-50 rounded-2xl p-4 mb-5 space-y-1.5">
+              <PrintInfoRow label="রিপোর্ট" value={reportTitle} />
+              <PrintInfoRow label="দোকান" value={party?.name ?? ''} />
+              {activeDates && <PrintInfoRow label="তারিখ" value={`${activeDates.start} → ${activeDates.end}`} />}
+              {hasProductFilter && <PrintInfoRow label="পণ্য" value={selectedProducts.map(pid => availableProducts.get(pid) ?? pid).join(', ')} />}
+              <PrintInfoRow label="রেকর্ড" value={`${printSource.length}টি`} />
+              {filteredTotals.sales > 0 && <PrintInfoRow label="বিক্রয়" value={formatBDT(filteredTotals.sales)} />}
+              {filteredTotals.kg > 0  && <PrintInfoRow label="পরিমাণ" value={`${fmtNum(filteredTotals.kg)} কেজি`} />}
+              <PrintInfoRow label="প্রকৃত বকেয়া" value={`${formatBDT(Math.abs(balance))} (${balance >= 0 ? 'পাওনা' : 'অগ্রিম'})`} />
+            </div>
+
+            {selectMode && checkedIds.size > 0 && (
+              <p className="text-xs text-blue-700 font-semibold bg-blue-50 px-3 py-2 rounded-xl mb-4">
+                {checkedIds.size}টি নির্বাচিত লেনদেন প্রিন্ট হবে
+              </p>
+            )}
+
+            <div className="space-y-3">
+              <button
+                onClick={() => { setShowPrintDialog(false); setTimeout(() => window.print(), 100) }}
+                className="w-full py-3.5 bg-blue-700 text-white text-sm font-black rounded-2xl active:bg-blue-800"
+              >
+                🖨️ প্রিন্ট করুন (ফিল্টার করা রেকর্ড)
+              </button>
+              <button
+                onClick={handleExcelExport}
+                className="w-full py-3.5 bg-green-700 text-white text-sm font-black rounded-2xl active:bg-green-800"
+              >
+                📊 Excel ডাউনলোড করুন
+              </button>
+              <button
+                onClick={() => setShowPrintDialog(false)}
+                className="w-full py-3.5 bg-gray-100 text-gray-700 text-sm font-semibold rounded-2xl"
+              >
+                বাতিল
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Print area (hidden on screen, shown on print) ── */}
       {!loading && party && (() => {
+        const printKg = printSource.reduce((s, r) => s + Number(details[r.id]?.qty_out_kg ?? 0), 0)
+        const printSales     = printSource.filter(r => r.entry_type === 'sale').reduce((s, r) => s + Number(r.debit ?? 0), 0)
+        const printCollected = printSource.filter(r => ['customer_collection','cash_sale_collection'].includes(r.entry_type)).reduce((s, r) => s + Number(r.credit ?? 0), 0)
+        const printDiscounts = printSource.filter(r => r.entry_type === 'sales_discount').reduce((s, r) => s + Number(r.credit ?? 0), 0)
+        const printDebit     = printSource.reduce((s, r) => s + Number(r.debit ?? 0), 0)
+        const printCredit    = printSource.reduce((s, r) => s + Number(r.credit ?? 0), 0)
+
+        // Build filter description for header
+        const filterDesc: string[] = []
+        if (activeDates) filterDesc.push(`তারিখ: ${activeDates.start} → ${activeDates.end}`)
+        if (hasProductFilter) filterDesc.push(`পণ্য: ${selectedProducts.map(pid => availableProducts.get(pid) ?? pid).join(', ')}`)
+        if (hasTxnFilter) filterDesc.push(`ধরন: ${selectedTxnGroups.map(g => TXN_TYPE_GROUPS.find(x => x.key === g)?.label ?? g).join(', ')}`)
+        if (selectMode && checkedIds.size > 0) filterDesc.push(`নির্বাচিত: ${checkedIds.size}টি রেকর্ড`)
+
         const printSummary: SummaryItem[] = [
-          { label: 'মোট বিক্রয়',      value: formatBDT(totalSales) },
-          { label: 'আদায়',              value: formatBDT(totalCollected) },
-          { label: 'বিক্রয় ছাড়',       value: totalDiscounts > 0 ? formatBDT(totalDiscounts) : '—' },
-          { label: 'অগ্রিম',             value: totalAdvance > 0 ? formatBDT(totalAdvance) : '—' },
-          { label: 'মোট বিক্রয় (KG)',  value: totalKg > 0 ? `${fmtNum(totalKg)} কেজি` : '—' },
-          { label: 'মোট লেনদেন',        value: `${rows.length}টি` },
-          { label: 'প্রথম লেনদেন',      value: firstDate ? fmtDate(firstDate) : '—' },
-          { label: 'শেষ লেনদেন',        value: lastDate  ? fmtDate(lastDate)  : '—' },
+          ...(filterDesc.length > 0 ? [{ label: 'প্রয়োগিত ফিল্টার', value: filterDesc.join(' | ') }] : []),
+          ...(openingBalanceForRange !== null && hasDateFilter && !hasProductFilter ? [{ label: 'প্রারম্ভিক ব্যালেন্স', value: formatBDT(openingBalanceForRange) + (openingBalanceForRange > 0 ? ' (পাওনা)' : openingBalanceForRange < 0 ? ' (অগ্রিম)' : '') }] : []),
+          { label: 'রেকর্ড সংখ্যা',    value: `${printSource.length}টি` },
+          { label: 'বিক্রয়',           value: printSales > 0 ? formatBDT(printSales) : '—' },
+          { label: 'আদায়',              value: printCollected > 0 ? formatBDT(printCollected) : '—' },
+          { label: 'বিক্রয় ছাড়',       value: printDiscounts > 0 ? formatBDT(printDiscounts) : '—' },
+          ...(printKg > 0 ? [{ label: 'মোট বিক্রয় (KG)', value: `${fmtNum(printKg)} কেজি` }] : []),
           {
-            label: 'বর্তমান বকেয়া',
+            label: 'প্রকৃত মোট বকেয়া',
             value: balance === 0 ? 'পরিশোধিত' : `${formatBDT(Math.abs(balance))} (${balance > 0 ? 'পাওনা' : 'অগ্রিম'})`,
             highlight: true,
           },
@@ -531,7 +1022,25 @@ export default function CustomerDetail() {
 
         const printRows: PrintRow[] = []
         let prevMonth = ''
-        rowsWithBalance.forEach((r, idx) => {
+
+        // Opening balance row for date range reports
+        if (openingBalanceForRange !== null && hasDateFilter && !hasProductFilter && !hasProductFilter) {
+          printRows.push({
+            cells: [
+              activeDates!.start,
+              '—', 'প্রারম্ভিক', '—', null, null,
+              openingBalanceForRange > 0 ? formatBDT(openingBalanceForRange) : null,
+              null,
+              openingBalanceForRange < 0 ? formatBDT(Math.abs(openingBalanceForRange)) : null,
+              null, null, 'প্রারম্ভিক ব্যালেন্স',
+              formatBDT(Math.abs(openingBalanceForRange)),
+              openingBalanceForRange > 0 ? 'পাওনা' : 'অগ্রিম',
+            ],
+            bold: true,
+          })
+        }
+
+        printSource.forEach((r, idx) => {
           const month = fmtMonth(r.entry_date)
           if (month !== prevMonth) {
             printRows.push({ cells: [month], divider: true })
@@ -566,12 +1075,13 @@ export default function CustomerDetail() {
         })
 
         const printFooter = [
-          'সমাপনী', '', '', '',
-          totalKg > 0 ? fmtNum(totalKg) : '',
-          '', formatBDT(totalSales),
-          totalDiscounts > 0 ? formatBDT(totalDiscounts) : '',
-          formatBDT(totalDebit),
-          formatBDT(totalCredit),
+          hasAnyFilter ? 'ফিল্টার সমাপ্তি' : 'সমাপনী',
+          '', '', '',
+          printKg > 0 ? fmtNum(printKg) : '',
+          '', formatBDT(printSales),
+          printDiscounts > 0 ? formatBDT(printDiscounts) : '',
+          formatBDT(printDebit),
+          formatBDT(printCredit),
           '', '',
           formatBDT(Math.abs(balance)),
           balance > 0 ? 'পাওনা' : 'অগ্রিম',
@@ -579,7 +1089,7 @@ export default function CustomerDetail() {
 
         return (
           <PrintStatement
-            title="কাস্টমার স্টেটমেন্ট"
+            title={reportTitle}
             partyName={party.name}
             partyPhone={party.phone}
             partyAddress={party.address}
@@ -613,6 +1123,15 @@ function CalcRow({ label, value, valueClass = 'text-gray-700', labelClass = 'tex
     <div className="flex items-center justify-between gap-3">
       <span className={`text-xs ${labelClass}`}>{label}</span>
       <span className={`text-xs text-right ${valueClass}`}>{value}</span>
+    </div>
+  )
+}
+
+function PrintInfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <span className="text-xs text-gray-500">{label}</span>
+      <span className="text-xs font-semibold text-gray-800 text-right max-w-[60%]">{value}</span>
     </div>
   )
 }
