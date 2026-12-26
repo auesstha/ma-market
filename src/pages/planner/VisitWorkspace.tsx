@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { supabase } from '../../supabase'
+import MobileLayout from '../../components/layout/MobileLayout'
 import { useAuth } from '../../contexts/AuthContext'
 
 function fmt(n: number) { return '৳' + Math.round(n).toLocaleString('en-IN') }
@@ -235,6 +236,7 @@ export default function VisitWorkspace() {
   const partyId = visit.party_id
 
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-32">
       {/* Header */}
       <div className="bg-gradient-to-r from-green-700 to-emerald-600 px-4 pt-10 pb-5 text-white">
@@ -454,5 +456,6 @@ export default function VisitWorkspace() {
         )}
       </div>
     </div>
+    </MobileLayout>
   )
 }

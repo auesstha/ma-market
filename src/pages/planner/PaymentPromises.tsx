@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 function fmt(n: number) { return '৳' + Math.round(n).toLocaleString('en-IN') }
 function todayDhaka() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }) }
@@ -78,6 +79,7 @@ export default function PaymentPromises() {
   const todayCount     = promises.filter(p => p.promised_date === today && p.status === 'pending').length
 
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-24">
       {/* Header */}
       <div className="bg-gradient-to-r from-amber-600 to-orange-600 px-4 pt-10 pb-5 text-white">
@@ -166,5 +168,6 @@ export default function PaymentPromises() {
         ))}
       </div>
     </div>
+    </MobileLayout>
   )
 }

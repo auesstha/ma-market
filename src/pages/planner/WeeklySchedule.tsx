@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 // Sat=0,Sun=1,Mon=2,Tue=3,Wed=4,Thu=5,Fri=6
 const DAYS = [
@@ -95,6 +96,7 @@ export default function WeeklySchedule() {
   const PRIORITY_LABEL: Record<string,string> = { urgent:'জরুরি', high:'উচ্চ', normal:'সাধারণ', low:'কম' }
 
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-24">
       <div className="bg-gradient-to-r from-indigo-700 to-purple-600 px-4 pt-10 pb-5 text-white">
         <button onClick={() => navigate(-1)} className="text-indigo-200 text-sm mb-2">← পরিকল্পনায় ফিরুন</button>
@@ -204,5 +206,6 @@ export default function WeeklySchedule() {
         )}
       </div>
     </div>
+    </MobileLayout>
   )
 }

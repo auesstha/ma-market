@@ -10,6 +10,7 @@ import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { useOnline } from '../../hooks/useOnline'
 import { formatBDT } from '../../utils/formatBDT'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -485,6 +486,7 @@ export default function SmartSalesForm() {
 
   // ── Main form ──────────────────────────────────────────────────────────────
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-40">
       {!online && (
         <div className="bg-red-600 text-white text-sm font-medium text-center py-2">ইন্টারনেট নেই — সংযোগ করুন</div>
@@ -822,5 +824,6 @@ export default function SmartSalesForm() {
         </button>
       </div>
     </div>
+    </MobileLayout>
   )
 }

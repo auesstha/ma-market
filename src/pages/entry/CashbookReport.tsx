@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useNavigate } from 'react-router'
 import { supabase } from '../../supabase'
 import { formatBDT } from '../../utils/formatBDT'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 // ── Entry type label map ─────────────────────────────────────────────────────
 const ENTRY_TYPE_LABELS: Record<string, string> = {
@@ -292,6 +293,7 @@ export default function CashbookReport() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
+    <MobileLayout>
     <>
       {/* Override @page to landscape for this wide table */}
       <style>{`@media print { @page { size: A4 landscape; margin: 10mm 8mm; } }`}</style>
@@ -473,5 +475,6 @@ export default function CashbookReport() {
         </div>
       </div>
     </>
+    </MobileLayout>
   )
 }

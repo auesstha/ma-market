@@ -15,6 +15,7 @@ import { useOnline } from '../../hooks/useOnline'
 import { formatBDT } from '../../utils/formatBDT'
 import EvidenceAttachment, { type EvidenceItem } from '../../components/evidence/EvidenceAttachment'
 import { saveEvidence } from '../../hooks/useEvidence'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 interface Party  { id: string; name: string }
 interface SaleTxn {
@@ -256,6 +257,7 @@ export default function SalesReturnForm() {
   const labelCls = 'block text-xs font-semibold text-gray-500 mb-1'
 
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-32">
       {/* Header */}
       <div className="bg-gradient-to-r from-orange-600 to-red-600 px-4 pt-10 pb-6 text-white">
@@ -480,5 +482,6 @@ export default function SalesReturnForm() {
         </button>
       </div>
     </div>
+    </MobileLayout>
   )
 }

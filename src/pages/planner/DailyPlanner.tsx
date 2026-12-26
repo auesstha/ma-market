@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Plan {
@@ -350,6 +351,7 @@ export default function DailyPlanner() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
+    <MobileLayout>
     <div className="min-h-screen bg-gray-50 pb-24">
       {/* Header */}
       <div className="bg-gradient-to-r from-green-700 to-emerald-600 px-4 pt-10 pb-5 text-white">
@@ -660,5 +662,6 @@ export default function DailyPlanner() {
         )}
       </div>
     </div>
+    </MobileLayout>
   )
 }

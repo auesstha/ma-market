@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import MobileLayout from '../../components/layout/MobileLayout'
 
 interface SalesReturn {
   id: string
@@ -160,6 +161,7 @@ export default function ReturnsList() {
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin'
 
   return (
+    <MobileLayout>
     <div className="max-w-5xl mx-auto px-4 py-6">
       {/* Header */}
       <div className="bg-gradient-to-r from-orange-600 to-red-700 rounded-2xl p-5 text-white mb-6">
@@ -335,5 +337,6 @@ export default function ReturnsList() {
         )
       )}
     </div>
+    </MobileLayout>
   )
 }
