@@ -473,7 +473,7 @@ export default function SalesReturnForm() {
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-3">
+      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-3">
         <button onClick={handleSave}
           disabled={saving || !online || success || !selectedSale || computedReturnQty <= 0}
           className="w-full h-12 bg-orange-600 text-white text-base font-semibold rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">

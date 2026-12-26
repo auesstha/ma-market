@@ -529,7 +529,7 @@ export default function DailyAttendance() {
 
       {/* ── Bottom action bar ── */}
       {!readOnly && !loading && filteredWorkers.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-3 z-20">
+        <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-3 z-20">
           {batchResult && (
             <p className={`text-xs text-center mb-2 font-medium ${
               batchResult.ok ? 'text-green-700' : 'text-red-600'

@@ -302,7 +302,7 @@ export default function SaleMultiForm() {
           )}
         </div>
 
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-4 flex gap-3">
+        <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-4 flex gap-3">
           <button onClick={() => setShowConfirm(false)}
             className="flex-1 h-12 rounded-xl border-2 border-gray-300 text-gray-700 font-semibold text-sm active:bg-gray-50">
             সংশোধন করুন
@@ -505,7 +505,7 @@ export default function SaleMultiForm() {
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-4">
+      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-4">
         <button onClick={handleReview} disabled={!online || success}
           className="w-full h-12 bg-green-700 text-white text-base font-semibold rounded-xl flex items-center justify-center gap-2 disabled:opacity-60 active:bg-green-800">
           {success ? 'সংরক্ষিত ✓' : 'পর্যালোচনা করুন →'}

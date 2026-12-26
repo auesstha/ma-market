@@ -610,7 +610,7 @@ export default function CashbookForm() {
           </div>
         )}
 
-        <div className={`fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-3 ${success ? 'space-y-2' : 'flex gap-3'}`}>
+        <div className={`fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-3 ${success ? 'space-y-2' : 'flex gap-3'}`}>
           {!success ? (
             <>
               <button
@@ -1093,7 +1093,7 @@ export default function CashbookForm() {
       </div>
 
       {/* ── Sticky footer ── */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-3 safe-area-bottom space-y-2">
+      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-3 safe-area-bottom space-y-2">
         <button
           onClick={handleReview}
           disabled={!online || success}

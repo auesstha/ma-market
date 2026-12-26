@@ -611,7 +611,7 @@ export default function AttendanceForm() {
 
       {/* Fixed save button (attendance phase only) */}
       {!paymentPhase && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-4">
+        <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-4">
           <button
             onClick={tab === 'weekly' ? handleSubmitWeekly : handleSubmitMonthly}
             disabled={saving || !online}

@@ -1071,7 +1071,7 @@ export default function ProductionEntryBatch() {
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-4 space-y-2">
+      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-4 space-y-2">
         <div className="flex gap-2 text-xs text-gray-400 justify-center">
           <span>{items.length}টি আইটেম</span><span>·</span>
           <span>{fmt(totalOutput)} KG উৎপাদন</span><span>·</span>

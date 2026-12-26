@@ -255,7 +255,7 @@ export default function BhattiForm() {
         {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-700 text-sm">{error}</div>}
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-4 py-4">
+      <div className="fixed left-0 right-0 bg-white border-t border-gray-200 px-4 bottom-[calc(58px+env(safe-area-inset-bottom))] py-4">
         <button
           onClick={mode === 'send' ? handleSend : handleReturn}
           disabled={saving || !online || success || (mode === 'return' && openRows.length === 0)}

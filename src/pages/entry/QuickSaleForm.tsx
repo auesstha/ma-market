@@ -594,7 +594,7 @@ export default function QuickSaleForm() {
 
       {/* ── Sticky Save button ── */}
       {cart.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-4 py-3 pb-safe">
+        <div className="fixed left-0 right-0 bg-white border-t border-gray-100 px-4 py-3 bottom-[calc(58px+env(safe-area-inset-bottom))]">
           <button onClick={handleSave}
             disabled={saving || !partyId || !online}
             className="w-full py-4 bg-green-600 text-white font-black rounded-2xl active:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2 text-sm">
