@@ -34,22 +34,13 @@ interface PartySardar {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  supplier: 'সরবরাহকারী',
   customer: 'ক্রেতা',
-  worker: 'শ্রমিক',
-  outside_labour: 'বাইরের শ্রম',
-  bhatti_owner: 'ভাটি মালিক',
-  driver: 'ড্রাইভার',
-  lender: 'ঋণদাতা',
-  investor: 'বিনিয়োগকারী',
-  borrower: 'ঋণগ্রহীতা',
-  internal: 'অভ্যন্তরীণ',
 }
 
-type FilterTab = 'all' | 'supplier' | 'customer' | 'worker' | 'others'
+type FilterTab = 'all' | 'customer'
 
 const BLANK_PARTY: Omit<Party, 'id'> = {
-  name: '', phone: '', address: '', type: 'supplier',
+  name: '', phone: '', address: '', type: 'customer',
   opening_due: 0, credit_limit: 0, status: 'active',
 }
 
@@ -517,10 +508,7 @@ export default function PartyMaster() {
 
   function filterItems(list: Party[]) {
     if (filterTab === 'all') return list
-    if (filterTab === 'supplier') return list.filter(i => i.type === 'supplier')
-    if (filterTab === 'customer') return list.filter(i => i.type === 'customer')
-    if (filterTab === 'worker') return list.filter(i => i.type === 'worker')
-    return list.filter(i => !['supplier', 'customer', 'worker'].includes(i.type))
+    return list.filter(i => i.type === 'customer')
   }
 
   const sorted = [...items].sort((a, b) => {
@@ -531,10 +519,7 @@ export default function PartyMaster() {
 
   const tabs: { key: FilterTab; label: string }[] = [
     { key: 'all', label: 'সব' },
-    { key: 'supplier', label: 'সরবরাহকারী' },
-    { key: 'customer', label: 'ক্রেতা' },
-    { key: 'worker', label: 'শ্রমিক' },
-    { key: 'others', label: 'অন্যান্য' },
+    { key: 'customer', label: 'ক্রেতা (দোকান)' },
   ]
 
   return (
