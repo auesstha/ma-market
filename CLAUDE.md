@@ -1,8 +1,8 @@
-# CLAUDE.md — AMA METAL GI Wire Factory App
+# CLAUDE.md — MA Market App
 
 ## Git Rules (ALWAYS enforce before every push)
 - Run `git config user.email` → must return `au.esstha@gmail.com`
-- Run `git remote -v` → must show `https://auesstha@github.com/auesstha/GI-hot-Dip.git`
+- Run `git remote -v` → must show `https://auesstha@github.com/auesstha/ma-market.git`
 - Never use `--global` for any git config change
 - GitHub account: **auesstha** only
 
