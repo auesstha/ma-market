@@ -52,6 +52,16 @@ const DRAWER_SECTIONS: NavSection[] = [
     ],
   },
   {
+    header: 'পরিকল্পনা',
+    links: [
+      { label: 'দৈনিক পরিকল্পনা', path: '/planner',           icon: '🗺️', module: 'customers' },
+      { label: 'প্রতিশ্রুতি',      path: '/planner/promises',  icon: '🤝', module: 'customers' },
+      { label: 'সাপ্তাহিক সূচি',   path: '/planner/schedule',  icon: '📅', module: 'customers' },
+      { label: 'চেক রেজিস্টার',    path: '/cheques',           icon: '🏦', module: 'customers' },
+      { label: 'অর্ডার',           path: '/orders',            icon: '🛒', module: 'customers' },
+    ],
+  },
+  {
     header: 'কাজ',
     links: [
       { label: 'আমার কাজ',          path: '/tasks',          icon: '✅' },

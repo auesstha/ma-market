@@ -52,6 +52,10 @@ import TaskCalendar from './pages/tasks/TaskCalendar'
 import TaskNew from './pages/tasks/TaskNew'
 import TaskDetail from './pages/tasks/TaskDetail'
 import TaskEdit from './pages/tasks/TaskEdit'
+import DailyPlanner from './pages/planner/DailyPlanner'
+import VisitWorkspace from './pages/planner/VisitWorkspace'
+import WeeklySchedule from './pages/planner/WeeklySchedule'
+import PaymentPromises from './pages/planner/PaymentPromises'
 import AdminTaskList from './pages/admin/tasks/AdminTaskList'
 
 // Must be inside AuthProvider to call useAuth
@@ -124,6 +128,11 @@ export default function App() {
           <Route path="/orders/new"       element={<ProtectedRoute><ModuleRoute modules="customers"><OrderNew /></ModuleRoute></ProtectedRoute>} />
           <Route path="/orders/:id"       element={<ProtectedRoute><ModuleRoute modules="customers"><OrderDetail /></ModuleRoute></ProtectedRoute>} />
           <Route path="/orders/:id/edit"  element={<ProtectedRoute><ModuleRoute modules="customers"><OrderEdit /></ModuleRoute></ProtectedRoute>} />
+
+          <Route path="/planner"              element={<ProtectedRoute><DailyPlanner /></ProtectedRoute>} />
+          <Route path="/planner/visit/:visitId" element={<ProtectedRoute><VisitWorkspace /></ProtectedRoute>} />
+          <Route path="/planner/schedule"     element={<ProtectedRoute><WeeklySchedule /></ProtectedRoute>} />
+          <Route path="/planner/promises"     element={<ProtectedRoute><PaymentPromises /></ProtectedRoute>} />
 
           <Route path="/tasks"          element={<ProtectedRoute><TaskList /></ProtectedRoute>} />
           <Route path="/tasks/calendar" element={<ProtectedRoute><TaskCalendar /></ProtectedRoute>} />

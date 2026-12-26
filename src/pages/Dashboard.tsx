@@ -560,6 +560,7 @@ export default function Dashboard() {
         {/* ── Quick Actions ────────────────────────────────────────────────── */}
         {(() => {
           const actions = [
+            { key: 'planner', icon: '🗺️', label: 'দৈনিক পরিকল্পনা', path: '/planner',                                  cond: canCustomers, bg: 'bg-green-800' },
             { key: 'entry',   icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                                   cond: true,         bg: 'bg-green-700' },
             { key: 'sales',   icon: '🛍️', label: 'বিক্রয়',          path: '/entry/sales',                             cond: canCustomers, bg: 'bg-teal-700' },
             { key: 'collect', icon: '💵', label: 'ক্রেতা আদায়',     path: '/entry/cashbook?type=customer_collection', cond: canCustomers, bg: 'bg-emerald-700' },

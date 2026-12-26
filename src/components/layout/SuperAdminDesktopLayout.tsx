@@ -35,6 +35,16 @@ const NAV_SECTIONS = [
     ],
   },
   {
+    header: 'পরিকল্পনা',
+    links: [
+      { label: 'দৈনিক পরিকল্পনা', path: '/planner',           icon: '🗺️' },
+      { label: 'প্রতিশ্রুতি',      path: '/planner/promises',  icon: '🤝' },
+      { label: 'সাপ্তাহিক সূচি',   path: '/planner/schedule',  icon: '📅' },
+      { label: 'চেক রেজিস্টার',    path: '/cheques',           icon: '🏦' },
+      { label: 'অর্ডার',           path: '/orders',            icon: '🛒' },
+    ],
+  },
+  {
     header: 'কাজ',
     links: [
       { label: 'আমার কাজ',          path: '/tasks',          icon: '✅' },
