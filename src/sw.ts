@@ -1,10 +1,25 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
+import { cleanupOutdatedCaches, precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching'
+import { NavigationRoute, registerRoute } from 'workbox-routing'
 
 declare const self: ServiceWorkerGlobalScope
 
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
+
+// Navigation fallback: serve index.html for all app routes (SPA support)
+const handler = createHandlerBoundToURL('/index.html')
+const navigationRoute = new NavigationRoute(handler, {
+  denylist: [/^\/_/, /\/[^/?]+\.[^/]+$/],
+})
+registerRoute(navigationRoute)
+
+// Skip waiting when instructed (for UpdatePrompt)
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+})
 
 // ── Push notification handler ─────────────────────────────────────
 self.addEventListener('push', (event) => {

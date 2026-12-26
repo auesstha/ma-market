@@ -1,30 +1,75 @@
 {
-  "id": "/",
-  "name": "তলোয়ার মার্কা",
-  "short_name": "তলোয়ার মার্কা",
-  "description": "তলোয়ার মার্কা জিআই তার — হিসাব ব্যবস্থাপনা",
-  "start_url": "/dashboard",
+  "id": "/ma-market-app",
+  "name": "MA Market",
+  "short_name": "MA Market",
+  "description": "স্মার্ট বাজার লেজার — দোকান হিসাব, সংগ্রহ ও বাজার পরিকল্পনা",
+  "start_url": "/dashboard?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait",
+  "orientation": "natural",
   "theme_color": "#166534",
   "background_color": "#166534",
   "lang": "bn",
   "dir": "ltr",
   "categories": ["business", "productivity"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "দৈনিক পরিকল্পনা",
+      "short_name": "পরিকল্পনা",
+      "url": "/planner?source=shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "বিক্রয় এন্ট্রি",
+      "short_name": "বিক্রয়",
+      "url": "/entry/cashbook?type=sale&source=shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "সংগ্রহ এন্ট্রি",
+      "short_name": "সংগ্রহ",
+      "url": "/entry/cashbook?type=customer_collection&source=shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "খাতা (লেজার)",
+      "short_name": "খাতা",
+      "url": "/ledger/cashbook?source=shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "বাকি রেট",
+      "short_name": "বাকি রেট",
+      "url": "/stock/pending-rates?source=shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

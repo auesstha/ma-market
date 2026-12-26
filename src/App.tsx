@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import UpdatePrompt from './components/UpdatePrompt'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
 import ModuleRoute from './components/ModuleRoute'
@@ -65,7 +66,7 @@ function RootRedirect() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-white gap-4">
-        <img src="/icons/icon-192.png" alt="তলোয়ার মার্কা" className="w-24 h-24 object-contain" />
+        <img src="/icons/icon-192.png" alt="MA Market" className="w-24 h-24 object-contain" />
         <div className="w-8 h-8 border-4 border-gray-400 border-t-transparent rounded-full animate-spin" />
       </div>
     )
@@ -80,6 +81,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <UpdatePrompt />
         <Routes>
           {/* Public */}
           <Route path="/"         element={<RootRedirect />} />
