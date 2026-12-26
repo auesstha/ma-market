@@ -1,13 +1,8 @@
 import { useNavigate } from 'react-router'
 
 const CARDS = [
-  { label: 'পণ্য', sublabel: 'তার ও স্ক্র্যাপ', icon: '🧵', path: '/admin/master/products', color: 'bg-blue-700' },
-  { label: 'কাঁচামাল', sublabel: 'জিংক, সীসা ইত্যাদি', icon: '⚗️', path: '/admin/master/materials', color: 'bg-teal-700' },
-  { label: 'ব্যয় আইটেম', sublabel: 'P&L গ্রুপ', icon: '📋', path: '/admin/master/expenses', color: 'bg-orange-700' },
-  { label: 'পার্টি', sublabel: 'সরবরাহকারী, ক্রেতা ইত্যাদি', icon: '🏪', path: '/admin/master/parties', color: 'bg-purple-700' },
-  { label: 'শ্রমিক', sublabel: 'বেতন ও পদবি', icon: '👷', path: '/admin/master/workers', color: 'bg-indigo-700' },
+  { label: 'পার্টি', sublabel: 'দোকান, ক্রেতা ইত্যাদি', icon: '🏪', path: '/admin/master/parties', color: 'bg-purple-700' },
   { label: 'পেমেন্ট অ্যাকাউন্ট', sublabel: 'নগদ ও ব্যাংক', icon: '💳', path: '/admin/master/accounts', color: 'bg-green-700' },
-  { label: 'কস্ট সেন্টার', sublabel: 'উৎপাদন, ভাটি, অফিস', icon: '🏭', path: '/admin/master/cost-centers', color: 'bg-rose-700' },
 ]
 
 export default function MasterIndex() {
