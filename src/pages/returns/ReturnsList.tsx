@@ -89,28 +89,31 @@ export default function ReturnsList() {
         supabase
           .from('sales_returns')
           .select(`
-            id, return_no, entry_date, return_qty_kg, return_value,
+            id, return_no, return_date, total_qty_kg, total_value,
             return_reason, settlement_method, status, created_at,
-            customer:party_id(name),
+            customer:customer_id(name),
             original_txn:original_txn_id(txn_no)
           `)
-          .order('entry_date', { ascending: false })
+          .order('return_date', { ascending: false })
           .limit(200),
         supabase
           .from('purchase_returns')
           .select(`
-            id, return_no, entry_date, return_qty_kg, return_value,
+            id, return_no, return_date, total_qty_kg, total_value,
             return_reason, settlement_method, status, created_at,
-            supplier:party_id(name),
+            supplier:supplier_id(name),
             original_txn:original_txn_id(txn_no)
           `)
-          .order('entry_date', { ascending: false })
+          .order('return_date', { ascending: false })
           .limit(200),
       ])
 
       if (srRes.data) {
         setSalesReturns(srRes.data.map((r: any) => ({
           ...r,
+          entry_date: r.return_date,
+          return_qty_kg: r.total_qty_kg,
+          return_value: r.total_value,
           customer_name: r.customer?.name ?? '—',
           original_txn_no: r.original_txn?.txn_no ?? null,
         })))
@@ -118,6 +121,9 @@ export default function ReturnsList() {
       if (prRes.data) {
         setPurchaseReturns(prRes.data.map((r: any) => ({
           ...r,
+          entry_date: r.return_date,
+          return_qty_kg: r.total_qty_kg,
+          return_value: r.total_value,
           supplier_name: r.supplier?.name ?? '—',
           original_txn_no: r.original_txn?.txn_no ?? null,
         })))
