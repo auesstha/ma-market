@@ -32,7 +32,6 @@ const NAV_SECTIONS = [
     header: 'রিপোর্ট',
     links: [
       { label: 'ক্যাশবুক রিপোর্ট', path: '/ledger/cashbook-report', icon: '📊' },
-      { label: 'সম্পদ',            path: '/reports/assets',         icon: '🏗️' },
     ],
   },
   {

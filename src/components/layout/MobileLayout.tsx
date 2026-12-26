@@ -49,7 +49,6 @@ const DRAWER_SECTIONS: NavSection[] = [
     header: 'রিপোর্ট',
     links: [
       { label: 'ক্যাশবুক রিপোর্ট', path: '/ledger/cashbook-report', icon: '📊', module: 'cashbook' },
-      { label: 'সম্পদ',            path: '/reports/assets',         icon: '🏗️', module: 'assets' },
     ],
   },
   {
@@ -74,7 +73,7 @@ const DRAWER_SECTIONS: NavSection[] = [
 // ── Tab modules for bottom-nav visibility ────────────────────────
 const TAB_MODULES: Record<string, string[]> = {
   '/entry':           ['cashbook', 'production', 'workers_payroll', 'outside_labour', 'trips', 'bhatti'],
-  '/ledger/cashbook': ['cashbook', 'suppliers', 'customers', 'loans', 'assets'],
+  '/ledger/cashbook': ['cashbook', 'suppliers', 'customers', 'loans'],
   '/stock/products':  ['stock', 'production', 'bhatti'],
   '/tasks':           [],
 }

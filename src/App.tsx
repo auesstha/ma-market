@@ -17,7 +17,6 @@ import QuickSaleForm from './pages/entry/QuickSaleForm'
 import CustomerList from './pages/ledger/CustomerList'
 import CustomerDetail from './pages/ledger/CustomerDetail'
 import PendingRatesList from './pages/ledger/PendingRatesList'
-import AssetRegister from './pages/reports/AssetRegister'
 import CashbookReport from './pages/entry/CashbookReport'
 import BooksClosedAdmin from './pages/admin/BooksClosedAdmin'
 import PendingRatesAdmin from './pages/admin/PendingRatesAdmin'
@@ -98,7 +97,6 @@ export default function App() {
           <Route path="/ledger/customers"       element={<ProtectedRoute><ModuleRoute modules="customers"><CustomerList /></ModuleRoute></ProtectedRoute>} />
           <Route path="/ledger/customer/:id"    element={<ProtectedRoute><ModuleRoute modules="customers"><CustomerDetail /></ModuleRoute></ProtectedRoute>} />
           <Route path="/stock/pending-rates"    element={<ProtectedRoute><ModuleRoute modules="cashbook"><PendingRatesList /></ModuleRoute></ProtectedRoute>} />
-          <Route path="/reports/assets"         element={<ProtectedRoute><ModuleRoute modules="assets"><AssetRegister /></ModuleRoute></ProtectedRoute>} />
           <Route path="/reports/daily-statement" element={<ProtectedRoute><ModuleRoute modules="customers"><DailyStatement /></ModuleRoute></ProtectedRoute>} />
           <Route path="/cheques"              element={<ProtectedRoute><ModuleRoute modules="customers"><ChequeRegister /></ModuleRoute></ProtectedRoute>} />
           <Route path="/cheques/receive"      element={<ProtectedRoute><ModuleRoute modules="customers"><ChequeReceive /></ModuleRoute></ProtectedRoute>} />
