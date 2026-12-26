@@ -56,7 +56,7 @@ export default {
     const isNavigation = !url.pathname.match(/\.[a-zA-Z0-9]+$/)
     if (assetRes.status === 404 && isNavigation) {
       const spaRes = await env.ASSETS.fetch(
-        new Request(new URL('/client/index.html', url.origin).toString(), {
+        new Request(new URL('/index.html', url.origin).toString(), {
           method: 'GET',
           headers: { 'Accept': 'text/html' },
         })
