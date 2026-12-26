@@ -19,19 +19,17 @@ export interface ProfileWithPerms extends Profile {
 }
 
 export const MODULES = [
-  { key: 'cashbook',        label: 'ক্যাশবুক' },
-  { key: 'production',      label: 'উৎপাদন' },
-  { key: 'stock',           label: 'স্টক' },
-  { key: 'suppliers',       label: 'সরবরাহকারী' },
-  { key: 'customers',       label: 'ক্রেতা' },
-  { key: 'workers_payroll', label: 'শ্রমিক/বেতন' },
-  { key: 'outside_labour',  label: 'বাইরের শ্রমিক' },
-  { key: 'trips',           label: 'ট্রিপ' },
-  { key: 'bhatti',          label: 'ভাট্টি' },
-  { key: 'loans',           label: 'ঋণ' },
-  { key: 'assets',          label: 'সম্পদ' },
-  { key: 'reports',         label: 'রিপোর্ট' },
-  { key: 'master_data',     label: 'মাস্টার ডেটা' },
+  { key: 'cashbook',     label: 'ক্যাশবুক' },
+  { key: 'customers',   label: 'গ্রাহক / দোকান' },
+  { key: 'sales',       label: 'বিক্রয়' },
+  { key: 'collections', label: 'আদায়' },
+  { key: 'cheques',     label: 'চেক' },
+  { key: 'returns',     label: 'ফেরত ও সমন্বয়' },
+  { key: 'orders',      label: 'অর্ডার' },
+  { key: 'planner',     label: 'বাজার পরিকল্পনা' },
+  { key: 'tasks',       label: 'কাজ ও ক্যালেন্ডার' },
+  { key: 'reports',     label: 'রিপোর্ট' },
+  { key: 'master_data', label: 'মাস্টার ডেটা' },
 ] as const
 
 export const ACTIONS = [
