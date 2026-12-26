@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "AMA Metal হিসাব",
-  "short_name": "AMA Metal",
-  "description": "AMA METAL GI Wire Factory — হিসাব ও উৎপাদন",
+  "name": "তলোয়ার মার্কা",
+  "short_name": "তলোয়ার মার্কা",
+  "description": "তলোয়ার মার্কা জিআই তার — হিসাব ব্যবস্থাপনা",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
