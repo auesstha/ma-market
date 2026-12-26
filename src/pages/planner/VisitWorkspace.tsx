@@ -2,6 +2,7 @@
  * VisitWorkspace — Unified Shop Visit Workspace
  * Shows all context for a planned visit and allows recording outcomes.
  * Quick actions open existing transaction forms — no separate financial engine.
+ * CRM: customer_notes + customer_commitments (migration 014)
  */
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -11,6 +12,10 @@ import { useAuth } from '../../contexts/AuthContext'
 
 function fmt(n: number) { return '৳' + Math.round(n).toLocaleString('en-IN') }
 function todayDhaka() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }) }
+function daysAgo(dateStr: string | null): number | null {
+  if (!dateStr) return null
+  return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)
+}
 
 const PURPOSE_LABELS: Record<string,string> = {
   cash_collection:'নগদ সংগ্রহ', cheque_collection:'চেক গ্রহণ',
@@ -41,6 +46,21 @@ const OUTCOMES = [
   { value: 'follow_up_required',     label: 'ফলো-আপ প্রয়োজন',           icon: '🔁' },
 ]
 
+const NOTE_TYPE_LABELS: Record<string, string> = {
+  meeting: '🗣️ মিটিং', feedback: '💬 মতামত', complaint: '😤 অভিযোগ',
+  complaint_resolved: '✅ সমাধান', request: '🙋 অনুরোধ',
+  preference: '⭐ পছন্দ', general: '📝 সাধারণ', voice_draft: '🎤 ভয়েস',
+}
+
+const COMMIT_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
+  pending:     { label: 'বাকি',      cls: 'bg-yellow-100 text-yellow-700' },
+  partial:     { label: 'আংশিক',    cls: 'bg-orange-100 text-orange-700' },
+  completed:   { label: 'সম্পন্ন',   cls: 'bg-green-100 text-green-700' },
+  overdue:     { label: 'বিলম্বিত', cls: 'bg-red-100 text-red-700' },
+  cancelled:   { label: 'বাতিল',    cls: 'bg-gray-100 text-gray-500' },
+  rescheduled: { label: 'পুনর্নির্ধারণ', cls: 'bg-purple-100 text-purple-700' },
+}
+
 interface Visit {
   id: string; plan_id: string; party_id: string; party_name: string
   party_phone: string | null; party_address: string | null
@@ -57,6 +77,17 @@ interface CustomerSummary {
   bounced_cheque_total: number; pending_rate_count: number
 }
 
+interface CustomerNote {
+  id: string; note_type: string; content: string; is_private: boolean
+  created_at: string; created_by: string
+}
+
+interface CustomerCommitment {
+  id: string; direction: string; description: string
+  due_date: string | null; status: string; completion_note: string | null
+  created_at: string
+}
+
 export default function VisitWorkspace() {
   const { visitId } = useParams<{ visitId: string }>()
   const navigate = useNavigate()
@@ -68,6 +99,8 @@ export default function VisitWorkspace() {
   const [pendingCheques, setPendingCheques] = useState<any[]>([])
   const [bouncedCheques, setBouncedCheques] = useState<any[]>([])
   const [pendingRates, setPendingRates] = useState<any[]>([])
+  const [notes, setNotes] = useState<CustomerNote[]>([])
+  const [commitments, setCommitments] = useState<CustomerCommitment[]>([])
   const [loading, setLoading]  = useState(true)
 
   // Outcome recording
@@ -84,6 +117,23 @@ export default function VisitWorkspace() {
   const [promiseMethod, setPromiseMethod] = useState('cash')
   const [promiseNote, setPromiseNote]     = useState('')
   const [savingPromise, setSavingPromise] = useState(false)
+
+  // CRM — Notes
+  const [showNoteForm, setShowNoteForm] = useState(false)
+  const [noteType, setNoteType] = useState<string>('meeting')
+  const [noteContent, setNoteContent] = useState('')
+  const [notePrivate, setNotePrivate] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
+
+  // CRM — Commitments
+  const [showCommitForm, setShowCommitForm] = useState(false)
+  const [commitDirection, setCommitDirection] = useState<'customer_to_us' | 'us_to_customer'>('customer_to_us')
+  const [commitDesc, setCommitDesc] = useState('')
+  const [commitDue, setCommitDue] = useState('')
+  const [savingCommit, setSavingCommit] = useState(false)
+
+  // Active CRM commitments only (pending + partial)
+  const activeCommitments = commitments.filter(c => ['pending','partial','overdue'].includes(c.status))
 
   useEffect(() => {
     if (!visitId) return
@@ -125,6 +175,8 @@ export default function VisitWorkspace() {
       { data: cheques },
       { data: rates },
       { data: promisesData },
+      { data: notesData },
+      { data: commitmentsData },
     ] = await Promise.all([
       supabase.from('transactions')
         .select('entry_type,amount_input,qty_out_kg,rate,entry_date,is_deleted')
@@ -148,6 +200,16 @@ export default function VisitWorkspace() {
         .eq('party_id', partyId)
         .in('status', ['pending','partial'])
         .order('promised_date'),
+      supabase.from('customer_notes')
+        .select('id,note_type,content,is_private,created_at,created_by')
+        .eq('party_id', partyId)
+        .order('created_at', { ascending: false })
+        .limit(10),
+      supabase.from('customer_commitments')
+        .select('id,direction,description,due_date,status,completion_note,created_at')
+        .eq('party_id', partyId)
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .limit(20),
     ])
 
     // Compute balance from transactions
@@ -170,6 +232,8 @@ export default function VisitWorkspace() {
     setBouncedCheques(chequeList.filter(c => c.status === 'bounced'))
     setPendingRates((rates ?? []) as any[])
     setPromises((promisesData ?? []) as any[])
+    setNotes((notesData ?? []) as CustomerNote[])
+    setCommitments((commitmentsData ?? []) as CustomerCommitment[])
   }
 
   async function saveOutcome() {
@@ -213,6 +277,54 @@ export default function VisitWorkspace() {
     }
   }
 
+  async function saveNote() {
+    if (!visit || !profile || !noteContent.trim()) return
+    setSavingNote(true)
+    try {
+      await supabase.from('customer_notes').insert({
+        party_id: visit.party_id,
+        note_type: noteType,
+        content: noteContent.trim(),
+        is_private: notePrivate,
+        related_visit_id: visit.id,
+        created_by: profile.id,
+      })
+      setShowNoteForm(false)
+      setNoteContent(''); setNoteType('meeting'); setNotePrivate(false)
+      await loadCustomerContext(visit.party_id)
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  async function saveCommitment() {
+    if (!visit || !profile || !commitDesc.trim()) return
+    setSavingCommit(true)
+    try {
+      await supabase.from('customer_commitments').insert({
+        party_id: visit.party_id,
+        direction: commitDirection,
+        description: commitDesc.trim(),
+        due_date: commitDue || null,
+        related_visit_id: visit.id,
+        created_by: profile.id,
+      })
+      setShowCommitForm(false)
+      setCommitDesc(''); setCommitDue('')
+      await loadCustomerContext(visit.party_id)
+    } finally {
+      setSavingCommit(false)
+    }
+  }
+
+  async function markCommitmentDone(id: string) {
+    await supabase.from('customer_commitments').update({
+      status: 'completed',
+      completed_at: new Date().toISOString(),
+    }).eq('id', id)
+    await loadCustomerContext(visit!.party_id)
+  }
+
   async function reschedule() {
     if (!visit || !followupDate) return
     await supabase.from('plan_visits').update({
@@ -234,6 +346,7 @@ export default function VisitWorkspace() {
 
   const isCompleted = visit.status === 'completed'
   const partyId = visit.party_id
+  const myId = profile?.id
 
   return (
     <MobileLayout>
@@ -296,10 +409,42 @@ export default function VisitWorkspace() {
           </div>
         )}
 
+        {/* Active Commitments (CRM) */}
+        {activeCommitments.length > 0 && (
+          <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4">
+            <p className="text-xs font-semibold text-purple-800 mb-2">📌 সক্রিয় প্রতিশ্রুতি / কমিটমেন্ট</p>
+            <div className="space-y-2">
+              {activeCommitments.map(c => {
+                const st = COMMIT_STATUS_LABELS[c.status] ?? { label: c.status, cls: 'bg-gray-100 text-gray-600' }
+                const overdue = c.due_date && daysAgo(c.due_date) !== null && daysAgo(c.due_date)! > 0 && c.status !== 'completed'
+                return (
+                  <div key={c.id} className="flex items-start gap-2">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="text-xs text-purple-500">{c.direction === 'customer_to_us' ? '👤→আমরা' : 'আমরা→👤'}</span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
+                        {overdue && <span className="text-xs text-red-600 font-semibold">বিলম্বিত</span>}
+                      </div>
+                      <p className="text-sm text-gray-800">{c.description}</p>
+                      {c.due_date && <p className="text-xs text-gray-400">{c.due_date}</p>}
+                    </div>
+                    {c.status !== 'completed' && (
+                      <button onClick={() => markCommitmentDone(c.id)}
+                        className="mt-1 bg-green-100 text-green-700 text-xs px-2 py-1 rounded-lg font-medium shrink-0">
+                        সম্পন্ন
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Payment Promises */}
         {promises.length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-            <p className="text-xs font-semibold text-amber-800 mb-2">🤝 সক্রিয় প্রতিশ্রুতি</p>
+            <p className="text-xs font-semibold text-amber-800 mb-2">🤝 সক্রিয় পেমেন্ট প্রতিশ্রুতি</p>
             {promises.map(p => (
               <div key={p.id} className="flex justify-between text-sm">
                 <span className="text-amber-900">{p.promised_date}</span>
@@ -351,6 +496,27 @@ export default function VisitWorkspace() {
           </div>
         )}
 
+        {/* Recent Notes (CRM) */}
+        {notes.length > 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs font-semibold text-gray-500 mb-3">📝 সাম্প্রতিক নোট</p>
+            <div className="space-y-3">
+              {notes.slice(0, 4).map(n => (
+                <div key={n.id} className="border-l-2 border-green-200 pl-3">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-xs text-gray-500">{NOTE_TYPE_LABELS[n.note_type] ?? n.note_type}</span>
+                    {n.is_private && n.created_by === myId && (
+                      <span className="text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">🔒 ব্যক্তিগত</span>
+                    )}
+                    <span className="text-xs text-gray-400 ml-auto">{n.created_at.slice(0,10)}</span>
+                  </div>
+                  <p className="text-sm text-gray-800 leading-snug">{n.content}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Quick Actions */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <p className="text-xs font-semibold text-gray-500 mb-3">দ্রুত কার্যক্রম</p>
@@ -370,6 +536,79 @@ export default function VisitWorkspace() {
             ))}
           </div>
         </div>
+
+        {/* CRM — Add Note */}
+        <button onClick={() => setShowNoteForm(!showNoteForm)}
+          className="w-full border border-dashed border-green-300 text-green-700 rounded-2xl py-3 text-sm font-medium">
+          📝 মিটিং নোট যোগ করুন
+        </button>
+
+        {showNoteForm && (
+          <div className="bg-white rounded-2xl border border-green-200 p-4 space-y-3">
+            <p className="text-sm font-semibold text-gray-700">নোটের ধরন</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {Object.entries(NOTE_TYPE_LABELS).filter(([k]) => k !== 'voice_draft').map(([k, l]) => (
+                <button key={k} onClick={() => setNoteType(k)}
+                  className={`py-2 px-1 rounded-xl text-xs font-medium transition text-center ${noteType === k ? 'bg-green-700 text-white' : 'bg-gray-50 text-gray-600'}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            <textarea value={noteContent} onChange={e => setNoteContent(e.target.value)}
+              placeholder="নোট লিখুন..." rows={4}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" />
+            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+              <input type="checkbox" checked={notePrivate} onChange={e => setNotePrivate(e.target.checked)}
+                className="w-4 h-4 rounded" />
+              🔒 শুধু আমার জন্য (ব্যক্তিগত)
+            </label>
+            <div className="flex gap-2">
+              <button onClick={() => setShowNoteForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">বাতিল</button>
+              <button onClick={saveNote} disabled={!noteContent.trim() || savingNote}
+                className="flex-1 py-2.5 bg-green-700 text-white rounded-xl text-sm font-semibold disabled:opacity-50">
+                {savingNote ? 'সংরক্ষণ...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CRM — Add Commitment */}
+        <button onClick={() => setShowCommitForm(!showCommitForm)}
+          className="w-full border border-dashed border-purple-300 text-purple-700 rounded-2xl py-3 text-sm font-medium">
+          📌 প্রতিশ্রুতি / কমিটমেন্ট যোগ করুন
+        </button>
+
+        {showCommitForm && (
+          <div className="bg-white rounded-2xl border border-purple-200 p-4 space-y-3">
+            <p className="text-sm font-semibold text-gray-700">প্রতিশ্রুতির ধরন</p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { v: 'customer_to_us', l: '👤 গ্রাহক আমাদের দেবে' },
+                { v: 'us_to_customer', l: '🏭 আমরা গ্রাহককে দেব' },
+              ].map(opt => (
+                <button key={opt.v} onClick={() => setCommitDirection(opt.v as any)}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-medium transition ${commitDirection === opt.v ? 'bg-purple-700 text-white' : 'bg-gray-50 text-gray-600'}`}>
+                  {opt.l}
+                </button>
+              ))}
+            </div>
+            <textarea value={commitDesc} onChange={e => setCommitDesc(e.target.value)}
+              placeholder="বিবরণ লিখুন..." rows={3}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" />
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">নির্ধারিত তারিখ (ঐচ্ছিক)</label>
+              <input type="date" value={commitDue} onChange={e => setCommitDue(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setShowCommitForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">বাতিল</button>
+              <button onClick={saveCommitment} disabled={!commitDesc.trim() || savingCommit}
+                className="flex-1 py-2.5 bg-purple-700 text-white rounded-xl text-sm font-semibold disabled:opacity-50">
+                {savingCommit ? 'সংরক্ষণ...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Payment Promise form */}
         <button onClick={() => setShowPromiseForm(!showPromiseForm)}
