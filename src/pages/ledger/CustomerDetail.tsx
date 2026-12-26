@@ -7,6 +7,7 @@ import { exportToExcel } from '../../utils/exportUtils'
 import PrintStatement from '../../components/print/PrintStatement'
 import EvidenceViewer from '../../components/evidence/EvidenceViewer'
 import CustomerView from '../../components/customer/CustomerView'
+import QuickCollectionModal from '../../components/customer/QuickCollectionModal'
 import type { PrintColumn, PrintRow, SummaryItem } from '../../components/print/PrintStatement'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -149,6 +150,7 @@ export default function CustomerDetail() {
   const [showFilterPanel,   setShowFilterPanel]   = useState(false)
   const [showPrintDialog,   setShowPrintDialog]   = useState(false)
   const [showCustomerView,  setShowCustomerView]  = useState(false)
+  const [showQuickCollect,  setShowQuickCollect]  = useState(false)
   const [checkedIds,        setCheckedIds]        = useState<Set<string>>(new Set())
   const [selectMode,        setSelectMode]        = useState(false)
 
@@ -503,6 +505,43 @@ export default function CustomerDetail() {
                 className={`h-full rounded-full transition-all ${overLimit ? 'bg-red-500' : usedPct > 80 ? 'bg-orange-400' : 'bg-green-500'}`}
                 style={{ width: `${usedPct}%` }}
               />
+            </div>
+          </div>
+        )}
+
+        {/* ── Quick Action Bar ── */}
+        {!loading && (
+          <div className="bg-white border-b border-gray-100 px-4 py-3">
+            <div className="flex gap-2">
+              <button
+                onClick={() => navigate('/entry/quick-sale', { state: { partyId: id, partyName: party?.name } })}
+                className="flex-1 flex flex-col items-center gap-1 bg-blue-50 text-blue-700 rounded-2xl py-2.5 active:bg-blue-100">
+                <span className="text-lg">⚡</span>
+                <span className="text-[10px] font-bold">বিক্রয়</span>
+              </button>
+              {balance > 0 && (
+                <button
+                  onClick={() => setShowQuickCollect(true)}
+                  className="flex-1 flex flex-col items-center gap-1 bg-green-50 text-green-700 rounded-2xl py-2.5 active:bg-green-100 relative">
+                  <span className="text-lg">💳</span>
+                  <span className="text-[10px] font-bold">আদায়</span>
+                  <span className="absolute top-1 right-2 text-[9px] bg-green-600 text-white px-1 rounded-full font-bold">
+                    {formatBDT(balance)}
+                  </span>
+                </button>
+              )}
+              <button
+                onClick={() => navigate('/cheques/receive', { state: { partyId: id, partyName: party?.name } })}
+                className="flex-1 flex flex-col items-center gap-1 bg-indigo-50 text-indigo-700 rounded-2xl py-2.5 active:bg-indigo-100">
+                <span className="text-lg">📄</span>
+                <span className="text-[10px] font-bold">চেক</span>
+              </button>
+              <button
+                onClick={() => navigate('/cheques', { state: { partyId: id } })}
+                className="flex-1 flex flex-col items-center gap-1 bg-gray-50 text-gray-600 rounded-2xl py-2.5 active:bg-gray-100">
+                <span className="text-lg">📊</span>
+                <span className="text-[10px] font-bold">রিপোর্ট</span>
+              </button>
             </div>
           </div>
         )}
@@ -1184,6 +1223,17 @@ export default function CustomerDetail() {
           />
         )
       })()}
+
+      {/* ── Quick Collection Modal ── */}
+      {showQuickCollect && party && id && (
+        <QuickCollectionModal
+          partyId={id}
+          partyName={party.name}
+          currentBalance={balance}
+          onClose={() => setShowQuickCollect(false)}
+          onSuccess={() => { setShowQuickCollect(false); fetchData() }}
+        />
+      )}
     </MobileLayout>
   )
 }

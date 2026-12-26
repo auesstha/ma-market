@@ -13,6 +13,7 @@ import EntrySelector from './pages/entry/EntrySelector'
 import CashbookForm from './pages/entry/CashbookForm'
 import CashbookList from './pages/entry/CashbookList'
 import SmartSalesForm from './pages/entry/SmartSalesForm'
+import QuickSaleForm from './pages/entry/QuickSaleForm'
 import CustomerList from './pages/ledger/CustomerList'
 import CustomerDetail from './pages/ledger/CustomerDetail'
 import PendingRatesList from './pages/ledger/PendingRatesList'
@@ -88,6 +89,7 @@ export default function App() {
           <Route path="/entry/cashbook"     element={<ProtectedRoute><ModuleRoute modules="cashbook"><CashbookForm /></ModuleRoute></ProtectedRoute>} />
           <Route path="/entry/sale-multi"   element={<Navigate to="/entry/sales" replace />} />
           <Route path="/entry/sales"        element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><SmartSalesForm /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/entry/quick-sale"   element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><QuickSaleForm /></ModuleRoute></ProtectedRoute>} />
           <Route path="/entry/sales-return" element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><SalesReturnForm /></ModuleRoute></ProtectedRoute>} />
           <Route path="/returns"            element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><ReturnsList /></ModuleRoute></ProtectedRoute>} />
           <Route path="/ledger/cashbook"        element={<ProtectedRoute><ModuleRoute modules="cashbook"><CashbookList /></ModuleRoute></ProtectedRoute>} />
