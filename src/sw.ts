@@ -1,18 +1,13 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching'
-import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 
 declare const self: ServiceWorkerGlobalScope
 
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// Navigation fallback: serve index.html for all app routes (SPA support)
-const handler = createHandlerBoundToURL('/client/index.html')
-const navigationRoute = new NavigationRoute(handler, {
-  denylist: [/^\/_/, /\/[^/?]+\.[^/]+$/],
-})
-registerRoute(navigationRoute)
+// Navigation requests are handled by the Cloudflare Worker (SPA fallback).
+// The SW only caches static assets — it does NOT intercept page navigations.
 
 // Skip waiting when instructed (for UpdatePrompt)
 self.addEventListener('message', (event) => {
