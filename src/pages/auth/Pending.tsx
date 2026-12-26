@@ -9,7 +9,7 @@ export default function Pending() {
 
   useEffect(() => {
     if (profile?.status === 'active') {
-      navigate('/dashboard', { replace: true })
+      window.location.replace('/dashboard')
       return
     }
     const interval = setInterval(async () => {
@@ -21,11 +21,11 @@ export default function Pending() {
         .single()
       if (data?.status === 'active') {
         clearInterval(interval)
-        navigate('/dashboard', { replace: true })
+        window.location.replace('/dashboard')
       }
     }, 3000)
     return () => clearInterval(interval)
-  }, [profile, user, navigate])
+  }, [profile, user])
 
   async function handleSignOut() {
     await signOut()
