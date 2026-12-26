@@ -21,7 +21,7 @@ export default function Register() {
     if (password !== confirmPassword) { setError('পাসওয়ার্ড মিলছে না।'); return }
 
     setSubmitting(true)
-    const { error: signUpError } = await supabase.auth.signUp({
+    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: { data: { full_name: fullName.trim() } },
@@ -34,6 +34,20 @@ export default function Register() {
       setSubmitting(false)
       return
     }
+
+    // Check profile status — super_admin is created as 'active' by the trigger
+    if (signUpData?.user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('status')
+        .eq('id', signUpData.user.id)
+        .single()
+      if (profile?.status === 'active') {
+        navigate('/dashboard', { replace: true })
+        return
+      }
+    }
+
     navigate('/pending', { replace: true })
   }
 
