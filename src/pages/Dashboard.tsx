@@ -150,9 +150,7 @@ export default function Dashboard() {
         q(supabase.from('v_dashboard').select('*').maybeSingle()),
         q(supabase.from('v_cash_position').select('name,type,balance').order('type')),
         q(supabase.from('v_pending_rates').select('id', { count: 'exact', head: true })),
-        q(supabase.from('v_supplier_summary').select('balance').gt('balance', 0)),
         q(supabase.from('v_customer_summary').select('balance').gt('balance', 0)),
-        q(supabase.from('v_product_stock').select('factory_stock,at_bhatti').eq('status', 'active')),
       ]
 
       if (hasAnyPermission('customers')) {
@@ -171,9 +169,7 @@ export default function Dashboard() {
       const dashRes  = results[0] as PromiseSettledResult<{ data: Record<string, unknown> | null; error: Error | null }>
       const cashRes  = results[1] as PromiseSettledResult<{ data: CashAccount[] | null; error: Error | null }>
       const rateRes  = results[2] as PromiseSettledResult<{ count: number | null; error: Error | null }>
-      const suppRes  = results[3] as PromiseSettledResult<{ data: { balance: number }[] | null }>
-      const custRes  = results[4] as PromiseSettledResult<{ data: { balance: number }[] | null }>
-      const stockRes = results[5] as PromiseSettledResult<{ data: { factory_stock: number; at_bhatti: number }[] | null }>
+      const custRes  = results[3] as PromiseSettledResult<{ data: { balance: number }[] | null }>
 
       // Cash accounts
       if (cashRes.status === 'fulfilled' && cashRes.value.data) {
@@ -186,13 +182,13 @@ export default function Dashboard() {
       }
 
       // Pending orders
-      if (results[6]?.status === 'fulfilled') {
-        const r = results[6] as PromiseSettledResult<{ count: number | null }>
+      if (results[4]?.status === 'fulfilled') {
+        const r = results[4] as PromiseSettledResult<{ count: number | null }>
         if (r.status === 'fulfilled') setPendingOrderCount(r.value.count ?? 0)
       }
 
       // My tasks
-      const taskResult = results[profile?.id ? 7 : 6]
+      const taskResult = results[profile?.id ? 5 : 4]
       if (taskResult?.status === 'fulfilled') {
         const r = taskResult as PromiseSettledResult<{ count: number | null }>
         if (r.status === 'fulfilled') setMyTaskCount(r.value.count ?? 0)
@@ -205,14 +201,8 @@ export default function Dashboard() {
         return
       }
 
-      const suppData  = suppRes.status === 'fulfilled' ? (suppRes.value.data ?? []) : []
-      const custData  = custRes.status === 'fulfilled' ? (custRes.value.data ?? []) : []
-      const stockRows = stockRes.status === 'fulfilled' ? (stockRes.value.data ?? []) : []
-
-      const payables    = suppData.reduce((s, r) => s + Number(r.balance ?? 0), 0)
+      const custData    = custRes.status === 'fulfilled' ? (custRes.value.data ?? []) : []
       const receivables = custData.reduce((s, r) => s + Number(r.balance ?? 0), 0)
-      const totalWireKg = stockRows.reduce((s, r) => s + Number(r.factory_stock ?? 0) + Number(r.at_bhatti ?? 0), 0)
-      const kgAtBhatti  = stockRows.reduce((s, r) => s + Number(r.at_bhatti ?? 0), 0)
 
       const d = dashRes.status === 'fulfilled' ? dashRes.value.data : null
       if (d) {
@@ -222,17 +212,17 @@ export default function Dashboard() {
           today_sales:           Number(d.today_sales_amount      ?? d.today_sales             ?? 0),
           today_collections:     Number(d.today_collections       ?? 0),
           today_expenses:        Number(d.today_expenses          ?? 0),
-          today_production_kg:   Number(d.today_production_kg     ?? 0),
+          today_production_kg:   0,
           pending_rate_count:    Number(d.pending_rate_count      ?? 0),
           pending_approval_count:Number(d.pending_approval_count  ?? 0),
-          kg_at_bhatti:          kgAtBhatti,
-          wire_stock_value:      Number(d.wire_stock_value        ?? 0),
-          raw_stock_value:       Number(d.raw_stock_value         ?? 0),
+          kg_at_bhatti:          0,
+          wire_stock_value:      0,
+          raw_stock_value:       0,
           receivables_total:     receivables,
-          payables_total:        payables,
+          payables_total:        0,
           pl_net_profit_mtd:     Number(d.monthly_profit          ?? d.pl_net_profit_mtd       ?? 0),
           integrity_issue_count: Number(d.integrity_issue_count   ?? 0),
-          total_wire_kg:         totalWireKg,
+          total_wire_kg:         0,
         })
       }
 
@@ -254,18 +244,10 @@ export default function Dashboard() {
   }
 
   // Convenience permission checks
-  const canCashbook   = hasPermission('cashbook',        'can_view')
-  const canSuppliers  = hasPermission('suppliers',       'can_view')
-  const canCustomers  = hasPermission('customers',       'can_view')
-  const canProduction = hasPermission('production',      'can_view')
-  const canStock      = hasPermission('stock',           'can_view')
-  const canWorkers    = hasPermission('workers_payroll', 'can_view')
-  const canLoans      = hasPermission('loans',           'can_view')
-  const canReports    = hasPermission('reports',         'can_view')
-  const canBhatti     = hasPermission('bhatti',          'can_view')
-  const canTrips      = hasPermission('trips',           'can_view')
-  const canOutside    = hasPermission('outside_labour',  'can_view')
-  const canAssets     = hasPermission('assets',          'can_view')
+  const canCashbook   = hasPermission('cashbook',  'can_view')
+  const canCustomers  = hasPermission('customers', 'can_view')
+  const canReports    = hasPermission('reports',   'can_view')
+  const canAssets     = hasPermission('assets',    'can_view')
 
   const cashBal  = cashAccts.filter(a => a.type === 'cash').reduce((s, a) => s + a.balance, 0)
   const bankBal  = cashAccts.filter(a => a.type === 'bank').reduce((s, a) => s + a.balance, 0)
@@ -447,11 +429,10 @@ export default function Dashboard() {
               <div className="space-y-2.5">
                 {/* Trade position */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="grid grid-cols-3 divide-x divide-gray-100">
+                  <div className="grid grid-cols-2 divide-x divide-gray-100">
                     {[
-                      { label: 'পাওনা (ক্রেতা)', value: dash?.receivables_total ?? 0, accent: 'text-teal-700', path: '/ledger/customers' },
-                      { label: 'দেনা (সরবরাহ)', value: dash?.payables_total ?? 0,    accent: 'text-rose-700', path: '/ledger/suppliers' },
-                      { label: 'নেট পজিশন',      value: (dash?.receivables_total ?? 0) - (dash?.payables_total ?? 0), accent: 'text-indigo-700', path: '' },
+                      { label: 'পাওনা (দোকান)', value: dash?.receivables_total ?? 0, accent: 'text-teal-700', path: '/ledger/customers' },
+                      { label: 'নেট পজিশন',     value: dash?.receivables_total ?? 0, accent: 'text-indigo-700', path: '' },
                     ].map(item => (
                       <button key={item.label} onClick={() => item.path && navigate(item.path)}
                         className={`px-3 py-3 text-center ${item.path ? 'active:bg-gray-50' : ''}`}>
@@ -492,18 +473,6 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                {/* Stock values */}
-                {canStock && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <StatCard label="তারের স্টক মূল্য" onClick={() => navigate('/stock/products')}
-                      value={loading ? <SkeletonAmtGray /> : formatBDT(dash?.wire_stock_value ?? 0)}
-                      sub={loading ? '' : `${(dash?.total_wire_kg ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} KG`}
-                      accent="text-orange-700" />
-                    <StatCard label="কাঁচামাল মূল্য" onClick={() => navigate('/stock/materials')}
-                      value={loading ? <SkeletonAmtGray /> : formatBDT(dash?.raw_stock_value ?? 0)}
-                      accent="text-blue-700" />
-                  </div>
-                )}
               </div>
             )}
           </section>
@@ -513,11 +482,8 @@ export default function Dashboard() {
         {(() => {
           const cards = [
             canCashbook && { label: 'আজকের বিক্রয়', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_sales ?? 0), accent: 'text-teal-700', onClick: () => navigate('/ledger/cashbook') },
-            canProduction && { label: 'আজকের উৎপাদন', value: loading ? <SkeletonAmtGray /> : `${(dash?.today_production_kg ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} KG`, accent: 'text-indigo-700', onClick: () => navigate('/stock/production') },
             canCashbook && isSuperAdmin && { label: 'আজকের আদায়', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_collections ?? 0), accent: 'text-green-700', onClick: () => navigate('/ledger/cashbook') },
             canCashbook && isSuperAdmin && { label: 'আজকের খরচ', value: loading ? <SkeletonAmtGray /> : formatBDT(dash?.today_expenses ?? 0), accent: 'text-red-700', onClick: () => navigate('/ledger/cashbook') },
-            canBhatti && { label: 'ভাটিতে মাল', value: loading ? <SkeletonAmtGray /> : `${(dash?.kg_at_bhatti ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} KG`, accent: 'text-purple-700', onClick: () => navigate('/stock/products') },
-            canStock && { label: 'তারের স্টক', value: loading ? <SkeletonAmtGray /> : `${(dash?.total_wire_kg ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} KG`, accent: 'text-orange-700', onClick: () => navigate('/stock/products') },
           ].filter(Boolean) as { label: string; value: React.ReactNode; accent: string; onClick: () => void }[]
 
           if (cards.length === 0) return null
@@ -538,18 +504,12 @@ export default function Dashboard() {
         {/* ── Quick Actions ─────────────────────────────────────────────── */}
         {(() => {
           const actions = [
-            { key: 'entry',     icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                    cond: true,          bg: 'bg-green-700' },
-            { key: 'sales',     icon: '🛍️', label: 'বিক্রয়',          path: '/entry/sales',               cond: canCustomers,  bg: 'bg-teal-700' },
-            { key: 'purchase',  icon: '🛒', label: 'ক্রয়',             path: '/entry/purchase',            cond: canSuppliers,  bg: 'bg-red-700' },
-            { key: 'collect',   icon: '💵', label: 'ক্রেতা আদায়',     path: '/entry/cashbook?type=customer_collection', cond: canCustomers,  bg: 'bg-emerald-700' },
-            { key: 'suppay',    icon: '💸', label: 'সরবরাহ পরিশোধ',   path: '/entry/cashbook?type=purchase_payment',    cond: canSuppliers,  bg: 'bg-orange-700' },
-            { key: 'expense',   icon: '📤', label: 'ব্যয়',             path: '/entry/cashbook?type=expense', cond: canCashbook,  bg: 'bg-rose-700' },
-            { key: 'prod',      icon: '🏭', label: 'উৎপাদন',           path: '/entry/production',           cond: canProduction, bg: 'bg-indigo-700' },
-            { key: 'attend',    icon: '📅', label: 'দৈনিক হাজিরা',    path: '/entry/daily-attendance',     cond: canWorkers,    bg: 'bg-blue-700' },
-            { key: 'wagebill',  icon: '📊', label: 'মজুরি বিল',        path: '/payroll/wage-bill',          cond: canWorkers,    bg: 'bg-slate-700' },
-            { key: 'trip',      icon: '🚛', label: 'ট্রিপ',             path: '/entry/trip',                 cond: canTrips,      bg: 'bg-amber-700' },
-            { key: 'order',     icon: '📋', label: 'নতুন অর্ডার',      path: '/orders/new',                 cond: canCustomers,  bg: 'bg-purple-700' },
-            { key: 'tasks',     icon: '✅', label: 'কাজের তালিকা',     path: '/tasks',                      cond: true,          bg: 'bg-sky-700' },
+            { key: 'entry',   icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                                   cond: true,         bg: 'bg-green-700' },
+            { key: 'sales',   icon: '🛍️', label: 'বিক্রয়',          path: '/entry/sales',                             cond: canCustomers, bg: 'bg-teal-700' },
+            { key: 'collect', icon: '💵', label: 'ক্রেতা আদায়',     path: '/entry/cashbook?type=customer_collection', cond: canCustomers, bg: 'bg-emerald-700' },
+            { key: 'expense', icon: '📤', label: 'ব্যয়',             path: '/entry/cashbook?type=expense',             cond: canCashbook,  bg: 'bg-rose-700' },
+            { key: 'order',   icon: '📋', label: 'নতুন অর্ডার',      path: '/orders/new',                             cond: canCustomers, bg: 'bg-purple-700' },
+            { key: 'tasks',   icon: '✅', label: 'কাজের তালিকা',     path: '/tasks',                                  cond: true,         bg: 'bg-sky-700' },
           ].filter(a => a.cond)
 
           if (actions.length === 0) return null
@@ -576,48 +536,24 @@ export default function Dashboard() {
           interface NavGroup { id: string; icon: string; label: string; iconBg: string; cond: boolean; rows: { icon: string; label: string; sub: string; path: string; iconBg: string }[] }
           const groups: NavGroup[] = [
             {
-              id: 'ledger', icon: '📒', label: 'হিসাব ও লেজার', iconBg: 'bg-green-50', cond: canCashbook || canSuppliers || canCustomers || canLoans,
+              id: 'ledger', icon: '📒', label: 'হিসাব ও লেজার', iconBg: 'bg-green-50', cond: canCashbook || canCustomers,
               rows: [
-                canCashbook   && { icon: '📒', label: 'ক্যাশবুক',           sub: 'সকল এন্ট্রি ও ব্যালেন্স',   path: '/ledger/cashbook',    iconBg: 'bg-green-100' },
-                canSuppliers  && { icon: '🏪', label: 'সরবরাহকারী লেজার',   sub: 'দেনা ও পরিশোধ',             path: '/ledger/suppliers',   iconBg: 'bg-orange-100' },
-                canCustomers  && { icon: '🛒', label: 'ক্রেতা লেজার',        sub: 'পাওনা ও আদায়',              path: '/ledger/customers',   iconBg: 'bg-teal-100' },
-                canLoans      && { icon: '💰', label: 'ঋণ ও বিনিয়োগ',       sub: 'ঋণ, কিস্তি ও বিনিয়োগকারী', path: '/finance',            iconBg: 'bg-rose-100' },
-              ].filter(Boolean) as NavGroup['rows'],
-            },
-            {
-              id: 'production_stock', icon: '🏭', label: 'উৎপাদন ও স্টক', iconBg: 'bg-indigo-50', cond: canProduction || canStock || canBhatti,
-              rows: [
-                canProduction && { icon: '🏭', label: 'উৎপাদন লগ',       sub: 'দৈনিক উৎপাদন',          path: '/stock/production',  iconBg: 'bg-indigo-100' },
-                canStock      && { icon: '📦', label: 'পণ্য স্টক',        sub: 'GI তার ও পণ্য',          path: '/stock/products',    iconBg: 'bg-orange-100' },
-                canStock      && { icon: '🧪', label: 'কাঁচামাল স্টক',   sub: 'জিংক, তার ও প্যাকেজিং', path: '/stock/materials',   iconBg: 'bg-blue-100' },
-                canBhatti     && { icon: '🔥', label: 'বাটি (ভাটি) লগ',  sub: 'পাঠানো ও ফেরত',         path: '/ledger/bhatti-owners', iconBg: 'bg-red-100' },
-              ].filter(Boolean) as NavGroup['rows'],
-            },
-            {
-              id: 'workers', icon: '👷', label: 'শ্রমিক ও মজুরি', iconBg: 'bg-blue-50', cond: canWorkers || canOutside || canTrips,
-              rows: [
-                canWorkers  && { icon: '👷', label: 'শ্রমিক তালিকা',    sub: 'লেজার ও ব্যালেন্স',   path: '/ledger/workers',         iconBg: 'bg-blue-100' },
-                canWorkers  && { icon: '📊', label: 'মজুরি বিল',        sub: 'সাপ্তাহিক পেরোল',    path: '/payroll/wage-bill',       iconBg: 'bg-slate-100' },
-                canOutside  && { icon: '🏗️', label: 'বাইরের শ্রমিক',   sub: 'বিল ও পরিশোধ',        path: '/ledger/outside-labour',  iconBg: 'bg-purple-100' },
-                canTrips    && { icon: '🚛', label: 'ট্রিপ ও ড্রাইভার', sub: 'ভাড়া ও পরিশোধ',     path: '/ledger/drivers',         iconBg: 'bg-amber-100' },
+                canCashbook  && { icon: '📒', label: 'ক্যাশবুক',      sub: 'সকল এন্ট্রি ও ব্যালেন্স', path: '/ledger/cashbook',  iconBg: 'bg-green-100' },
+                canCustomers && { icon: '🛒', label: 'দোকান লেজার',   sub: 'পাওনা ও আদায়',             path: '/ledger/customers', iconBg: 'bg-teal-100' },
+                canCustomers && { icon: '📈', label: 'পেন্ডিং রেট',  sub: 'রেট নিশ্চিত করুন',          path: '/stock/pending-rates', iconBg: 'bg-orange-100' },
               ].filter(Boolean) as NavGroup['rows'],
             },
             {
               id: 'customers_orders', icon: '🛒', label: 'বিক্রয় ও অর্ডার', iconBg: 'bg-teal-50', cond: canCustomers,
               rows: [
-                { icon: '📋', label: 'অর্ডার তালিকা', sub: 'বাজার অর্ডার',     path: '/orders',         iconBg: 'bg-teal-100' },
-                { icon: '📈', label: 'পেন্ডিং রেট',   sub: 'রেট নিশ্চিত করুন', path: '/stock/pending-rates', iconBg: 'bg-orange-100' },
+                { icon: '📋', label: 'অর্ডার তালিকা', sub: 'বাজার অর্ডার', path: '/orders', iconBg: 'bg-teal-100' },
               ] as NavGroup['rows'],
             },
             {
-              id: 'reports', icon: '📊', label: 'রিপোর্ট ও মিটিং', iconBg: 'bg-purple-50', cond: canReports || isSuperAdmin,
+              id: 'reports', icon: '📊', label: 'রিপোর্ট', iconBg: 'bg-purple-50', cond: canReports || canCashbook || canAssets,
               rows: [
-                canReports && { icon: '📊', label: 'P&L রিপোর্ট',       sub: 'লাভ-ক্ষতি',          path: '/reports/pl',              iconBg: 'bg-purple-100' },
-                canReports && { icon: '🏭', label: 'উৎপাদন রিপোর্ট',   sub: 'মাসিক উৎপাদন',      path: '/reports/production',       iconBg: 'bg-indigo-100' },
-                canReports && { icon: '👷', label: 'পেরোল রিপোর্ট',    sub: 'মজুরি সারসংক্ষেপ',   path: '/reports/payroll',          iconBg: 'bg-blue-100' },
-                isSuperAdmin    && { icon: '📅', label: 'মাসিক মিটিং রিপোর্ট', sub: 'ব্যবস্থাপনা সভা', path: '/reports/monthly-meeting',  iconBg: 'bg-green-100' },
-                canCashbook && { icon: '📒', label: 'ক্যাশবুক রিপোর্ট', sub: 'বিস্তারিত প্রিন্ট', path: '/ledger/cashbook-report',   iconBg: 'bg-gray-100' },
-                canAssets  && { icon: '🏗️', label: 'সম্পদ রেজিস্টার',  sub: 'মেশিন ও সম্পদ',      path: '/reports/assets',           iconBg: 'bg-amber-100' },
+                canCashbook && { icon: '📒', label: 'ক্যাশবুক রিপোর্ট', sub: 'বিস্তারিত প্রিন্ট', path: '/ledger/cashbook-report', iconBg: 'bg-gray-100' },
+                canAssets   && { icon: '🏗️', label: 'সম্পদ রেজিস্টার',  sub: 'সম্পদ তালিকা',       path: '/reports/assets',         iconBg: 'bg-amber-100' },
               ].filter(Boolean) as NavGroup['rows'],
             },
             {
