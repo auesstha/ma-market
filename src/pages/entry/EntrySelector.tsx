@@ -24,11 +24,7 @@ const ENTRY_MODULE: Record<EntryKey, string> = {
   purchase_payment:            'suppliers',
   supplier_advance:            'suppliers',
   purchase_discount:           'suppliers',
-  // Cashbook / expense
-  expense:                     'cashbook',
-  maintenance_expense:         'cashbook',
-  other_expense:               'cashbook',
-  other_payment:               'cashbook',
+  // Cashbook
   other_receipt:               'cashbook',
   other_income:                'cashbook',
   opening_balance:             'cashbook',
@@ -88,12 +84,7 @@ const ALL_ENTRIES: EntryItem[] = [
   { key: 'customer_advance',     label: 'দোকান অগ্রিম',                labelEn: 'Shop Advance',          aliases: ['advance','অগ্রিম','ক্রেতা'],                 path: '/entry/cashbook?type=customer_advance',    icon: '⬆️', module: 'customers' },
   { key: 'other_income',         label: 'অন্যান্য আয়',                labelEn: 'Other Income',          aliases: ['income','আয়'],                               path: '/entry/cashbook?type=other_income',        icon: '📈', module: 'cashbook' },
   { key: 'other_receipt',        label: 'অন্যান্য রসিদ',               labelEn: 'Other Receipt',         aliases: ['receipt','রসিদ'],                            path: '/entry/cashbook?type=other_receipt',       icon: '🧾', module: 'cashbook' },
-  // C: পরিশোধ ও খরচ
-  { key: 'expense',              label: 'ব্যয়',                        labelEn: 'Expense',               aliases: ['খরচ','expense','ব্যয়'],                      path: '/entry/cashbook?type=expense',             icon: '📤', module: 'cashbook',  color: 'bg-rose-600',   textColor: 'text-white' },
-  { key: 'maintenance_expense',  label: 'রক্ষণাবেক্ষণ ব্যয়',          labelEn: 'Maintenance',           aliases: ['maintenance','মেরামত','রক্ষণাবেক্ষণ'],      path: '/entry/cashbook?type=maintenance_expense', icon: '🔧', module: 'cashbook' },
-  { key: 'other_expense',        label: 'অন্যান্য ব্যয়',               labelEn: 'Other Expense',         aliases: ['other expense','অন্যান্য'],                  path: '/entry/cashbook?type=other_expense',       icon: '🗂️', module: 'cashbook' },
-  { key: 'other_payment',        label: 'অন্যান্য পরিশোধ',             labelEn: 'Other Payment',         aliases: ['other payment'],                             path: '/entry/cashbook?type=other_payment',       icon: '💳', module: 'cashbook' },
-  // D: সমন্বয় ও বিশেষ এন্ট্রি
+  // C: সমন্বয় ও বিশেষ এন্ট্রি
   { key: 'sales_discount',       label: 'বিক্রয় ছাড়',                labelEn: 'Sales Discount',        aliases: ['sales discount','ছাড়'],                      path: '/entry/cashbook?type=sales_discount',      icon: '🎫', module: 'customers' },
   { key: 'opening_balance',      label: 'প্রারম্ভিক ব্যালেন্স',        labelEn: 'Opening Balance',       aliases: ['opening','প্রারম্ভিক','balance'],            path: '/entry/cashbook?type=opening_balance',     icon: '🗄️', module: 'cashbook' },
 ]
@@ -102,7 +93,6 @@ const ALL_ENTRIES: EntryItem[] = [
 const QUICK_ENTRY_KEYS = [
   'smart_sales',
   'customer_collection',
-  'expense',
   'new_order',
   'sales_return',
   'sales_discount',
@@ -131,13 +121,6 @@ const ACCORDION_CATS: AccordionCat[] = [
     icon: '💵',
     iconBg: 'bg-emerald-100',
     keys: ['customer_collection','customer_advance','other_income','other_receipt'],
-  },
-  {
-    id: 'payments',
-    label: 'পরিশোধ ও খরচ',
-    icon: '📤',
-    iconBg: 'bg-red-100',
-    keys: ['expense','maintenance_expense','other_expense','other_payment'],
   },
   {
     id: 'adjustments',
@@ -281,7 +264,6 @@ export default function EntrySelector() {
   const QUICK_COLORS: Record<string, string> = {
     smart_sales:       'bg-green-700',
     smart_purchase:    'bg-red-700',
-    expense:           'bg-rose-600',
     customer_collection: 'bg-emerald-600',
     purchase_payment:  'bg-orange-600',
     production:        'bg-teal-700',
@@ -291,7 +273,7 @@ export default function EntrySelector() {
   }
 
   const QUICK_ICONS: Record<string, string> = {
-    smart_sales: '🛍️', smart_purchase: '🛒', expense: '📤',
+    smart_sales: '🛍️', smart_purchase: '🛒',
     customer_collection: '💵', purchase_payment: '💸', production: '🏭',
     daily_attendance: '📅', new_order: '📋', wage_payment: '💰',
   }
