@@ -1,9 +1,10 @@
 /**
  * ChequeDetail — view a cheque's full history and manage its status.
- * Key actions:
- *   received  → Record Deposit | Cancel
- *   deposited → Mark as Cleared | Mark as Bounced
- *   bounced   → Re-deposit (create new deposit record) | Record Replacement
+ *
+ * Simplified workflow (spec 3):
+ *   received  → Mark as Cashed (direct, no deposit step) | Cancel
+ *   deposited → Mark as Cashed | Mark as Bounced  (legacy; deposit step removed from UI)
+ *   bounced   → Recover by Cash (partial/full) | Recover by Replacement
  *   cleared   → Reverse (super_admin only)
  */
 import { useState, useEffect } from 'react'
@@ -33,6 +34,8 @@ interface Cheque {
   is_overdue: boolean
   is_upcoming: boolean
   days_from_cheque_date: number
+  recovered_total: number
+  outstanding_amount: number
 }
 
 interface HistoryRow {
@@ -43,16 +46,33 @@ interface HistoryRow {
   changed_at: string
 }
 
+interface Recovery {
+  id: string
+  recovery_date: string
+  amount: number
+  payment_method: string
+  note: string | null
+}
+
 interface PaymentAccount { id: string; name: string }
 
+// In DB status is still 'cleared'; UI shows 'নগদ গ্রহণ'
 const STATUS_BN: Record<string, string> = {
-  received:  'গৃহীত', deposited: 'জমা দেওয়া', cleared: 'ক্লিয়ার',
-  bounced:   'বাউন্স', replaced: 'প্রতিস্থাপিত', cancelled: 'বাতিল', reversed: 'রিভার্স',
+  received:  'গৃহীত',
+  deposited: 'জমা দেওয়া',
+  cleared:   'নগদ গ্রহণ',
+  bounced:   'বাউন্স',
+  replaced:  'প্রতিস্থাপিত',
+  cancelled: 'বাতিল',
+  reversed:  'রিভার্স',
 }
 const STATUS_COLOR: Record<string, string> = {
-  received:  'bg-blue-100 text-blue-700', deposited: 'bg-indigo-100 text-indigo-700',
-  cleared:   'bg-green-100 text-green-700', bounced:   'bg-red-100 text-red-700',
-  replaced:  'bg-gray-100 text-gray-600',  cancelled: 'bg-gray-100 text-gray-400',
+  received:  'bg-blue-100 text-blue-700',
+  deposited: 'bg-indigo-100 text-indigo-700',
+  cleared:   'bg-green-100 text-green-700',
+  bounced:   'bg-red-100 text-red-700',
+  replaced:  'bg-gray-100 text-gray-600',
+  cancelled: 'bg-gray-100 text-gray-400',
   reversed:  'bg-orange-100 text-orange-700',
 }
 
@@ -66,81 +86,86 @@ function fmtTs(iso: string) {
   return new Date(iso).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
-type Modal = null | 'deposit' | 'clear' | 'bounce' | 'cancel' | 'reverse'
+type Modal = null | 'cash' | 'bounce' | 'cancel' | 'reverse' | 'recover'
 
 export default function ChequeDetail() {
-  const navigate    = useNavigate()
-  const { id }      = useParams<{ id: string }>()
-  const { profile } = useAuth()
-  const today       = todayDhaka()
+  const navigate     = useNavigate()
+  const { id }       = useParams<{ id: string }>()
+  const { profile }  = useAuth()
+  const today        = todayDhaka()
   const isSuperAdmin = profile?.role === 'super_admin'
 
-  const [cheque,   setCheque]   = useState<Cheque | null>(null)
-  const [history,  setHistory]  = useState<HistoryRow[]>([])
-  const [accounts, setAccounts] = useState<PaymentAccount[]>([])
-  const [loading,  setLoading]  = useState(true)
-  const [error,    setError]    = useState<string | null>(null)
-  const [modal,    setModal]    = useState<Modal>(null)
-  const [saving,   setSaving]   = useState(false)
+  const [cheque,    setCheque]    = useState<Cheque | null>(null)
+  const [history,   setHistory]   = useState<HistoryRow[]>([])
+  const [recoveries, setRecoveries] = useState<Recovery[]>([])
+  const [accounts,  setAccounts]  = useState<PaymentAccount[]>([])
+  const [loading,   setLoading]   = useState(true)
+  const [error,     setError]     = useState<string | null>(null)
+  const [modal,     setModal]     = useState<Modal>(null)
+  const [saving,    setSaving]    = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Modal form fields
-  const [depositDate,    setDepositDate]    = useState(today)
-  const [clearedDate,    setClearedDate]    = useState(today)
-  const [clearedAmount,  setClearedAmount]  = useState('')
-  const [payAccountId,   setPayAccountId]   = useState('')
-  const [bankRef,        setBankRef]        = useState('')
-  const [bounceReason,   setBounceReason]   = useState('')
-  const [actionNote,     setActionNote]     = useState('')
+  // Modal form fields — cash
+  const [cashedDate,    setCashedDate]    = useState(today)
+  const [cashedAmount,  setCashedAmount]  = useState('')
+  const [payAccountId,  setPayAccountId]  = useState('')
+  const [bankRef,       setBankRef]       = useState('')
+  const [actionNote,    setActionNote]    = useState('')
+
+  // Modal form fields — bounce
+  const [bounceReason,  setBounceReason]  = useState('')
+
+  // Modal form fields — recover
+  const [recoverDate,   setRecoverDate]   = useState(today)
+  const [recoverAmount, setRecoverAmount] = useState('')
+  const [recoverAccId,  setRecoverAccId]  = useState('')
+  const [recoverNote,   setRecoverNote]   = useState('')
 
   async function load() {
     if (!id) return
     setLoading(true); setError(null)
-    const [{ data: cd, error: ce }, { data: hd, error: he }] = await Promise.all([
+    const [chequeRes, histRes, recRes] = await Promise.all([
       supabase.from('v_cheques').select('*').eq('id', id).single(),
       supabase.from('cheque_history').select('id,from_status,to_status,note,changed_at').eq('cheque_id', id).order('changed_at'),
-      supabase.from('payment_accounts').select('id,name').eq('status','active').order('name').then(({ data }) => setAccounts((data ?? []) as PaymentAccount[])),
+      supabase.from('cheque_recoveries').select('id,recovery_date,amount,payment_method,note').eq('cheque_id', id).order('recovery_date'),
     ])
-    if (ce) { setError(ce.message); setLoading(false); return }
-    if (he) { setError(he.message); setLoading(false); return }
-    if (cd) setCheque(cd as Cheque)
-    if (hd) setHistory(hd as HistoryRow[])
-    if (cd) setClearedAmount(String(cd.amount))
+    supabase.from('payment_accounts').select('id,name').eq('status','active').order('name')
+      .then(({ data }) => setAccounts((data ?? []) as PaymentAccount[]))
+
+    if (chequeRes.error) { setError(chequeRes.error.message); setLoading(false); return }
+    if (histRes.error)   { setError(histRes.error.message);   setLoading(false); return }
+
+    const c = chequeRes.data as Cheque
+    setCheque(c)
+    setHistory((histRes.data ?? []) as HistoryRow[])
+    setRecoveries((recRes.data ?? []) as Recovery[])
+    setCashedAmount(String(c.amount))
+    setRecoverAmount(String(c.outstanding_amount > 0 ? c.outstanding_amount : c.amount))
     setLoading(false)
   }
 
   useEffect(() => { load() }, [id])
 
-  async function handleDeposit() {
-    if (!cheque || !profile) return
-    setSaving(true); setActionError(null)
-    const { error: e } = await supabase.from('cheques').update({
-      deposit_date: depositDate,
-      status:       'deposited',
-      updated_by:   profile.id,
-      updated_at:   new Date().toISOString(),
-    }).eq('id', cheque.id)
-    if (!e) await supabase.from('cheque_history').insert({
-      cheque_id: cheque.id, from_status: cheque.status, to_status: 'deposited',
-      note: `ব্যাংকে জমা: ${depositDate}${actionNote ? ' — ' + actionNote : ''}`, changed_by: profile.id,
-    })
-    setSaving(false)
-    if (e) { setActionError(e.message); return }
-    setModal(null); load()
+  function openModal(m: Modal) {
+    setActionError(null)
+    setActionNote('')
+    setBounceReason('')
+    setModal(m)
   }
 
-  async function handleClear() {
+  // ── Mark as Cashed (received or deposited → cleared) ──────────────────────
+  async function handleCash() {
     if (!cheque || !profile) return
     if (!payAccountId) { setActionError('পেমেন্ট অ্যাকাউন্ট নির্বাচন করুন'); return }
-    if (!clearedDate)  { setActionError('ক্লিয়ারের তারিখ দিন'); return }
-    const amount = parseFloat(clearedAmount)
-    if (!amount || amount <= 0) { setActionError('পরিমাণ সঠিকভাবে দিন'); return }
+    if (!cashedDate)   { setActionError('তারিখ দিন'); return }
+    const amt = parseFloat(cashedAmount)
+    if (!amt || amt <= 0) { setActionError('পরিমাণ সঠিকভাবে দিন'); return }
     setSaving(true); setActionError(null)
 
-    const { error: e } = await supabase.rpc('fn_clear_cheque', {
+    const { error: e } = await supabase.rpc('fn_cash_cheque', {
       p_cheque_id:          cheque.id,
-      p_cleared_date:       clearedDate,
-      p_cleared_amount:     amount,
+      p_cashed_date:        cashedDate,
+      p_cashed_amount:      amt,
       p_payment_account_id: payAccountId,
       p_bank_ref:           bankRef || null,
       p_notes:              actionNote || null,
@@ -151,6 +176,7 @@ export default function ChequeDetail() {
     setModal(null); load()
   }
 
+  // ── Bounce ─────────────────────────────────────────────────────────────────
   async function handleBounce() {
     if (!cheque || !profile) return
     setSaving(true); setActionError(null)
@@ -165,6 +191,7 @@ export default function ChequeDetail() {
     setModal(null); load()
   }
 
+  // ── Cancel ─────────────────────────────────────────────────────────────────
   async function handleCancel() {
     if (!cheque || !profile) return
     setSaving(true); setActionError(null)
@@ -180,31 +207,49 @@ export default function ChequeDetail() {
     setModal(null); load()
   }
 
+  // ── Reverse (super_admin) ──────────────────────────────────────────────────
   async function handleReverse() {
     if (!cheque || !profile || !isSuperAdmin) return
     if (!cheque.collection_txn_id) return
     setSaving(true); setActionError(null)
 
-    // Soft-delete the original collection transaction
     const { error: e1 } = await supabase.from('transactions').update({
       is_deleted: true, deleted_by: profile.id, deleted_at: new Date().toISOString(),
     }).eq('id', cheque.collection_txn_id)
-
     if (e1) { setActionError(e1.message); setSaving(false); return }
 
-    // Update cheque status
     const { error: e2 } = await supabase.from('cheques').update({
       status: 'reversed', updated_by: profile.id, updated_at: new Date().toISOString(),
     }).eq('id', cheque.id)
-
     if (e2) { setActionError(e2.message); setSaving(false); return }
 
     await supabase.from('cheque_history').insert({
       cheque_id: cheque.id, from_status: 'cleared', to_status: 'reversed',
-      note: `ক্লিয়ারেন্স রিভার্স — ${actionNote || 'ব্যাংক কর্তৃক'}`, changed_by: profile.id,
+      note: `রিভার্স — ${actionNote || 'ব্যাংক কর্তৃক'}`, changed_by: profile.id,
     })
-
     setSaving(false); setModal(null); load()
+  }
+
+  // ── Recover by Cash ────────────────────────────────────────────────────────
+  async function handleRecover() {
+    if (!cheque || !profile) return
+    if (!recoverAccId) { setActionError('পেমেন্ট অ্যাকাউন্ট নির্বাচন করুন'); return }
+    const amt = parseFloat(recoverAmount)
+    if (!amt || amt <= 0) { setActionError('পরিমাণ সঠিকভাবে দিন'); return }
+    setSaving(true); setActionError(null)
+
+    const { error: e } = await supabase.rpc('fn_recover_cheque_cash', {
+      p_cheque_id:          cheque.id,
+      p_recovery_date:      recoverDate,
+      p_amount:             amt,
+      p_payment_account_id: recoverAccId,
+      p_payment_method:     'cash',
+      p_note:               recoverNote || null,
+      p_performed_by:       profile.id,
+    })
+    setSaving(false)
+    if (e) { setActionError(e.message); return }
+    setModal(null); load()
   }
 
   if (loading) return (
@@ -218,6 +263,9 @@ export default function ChequeDetail() {
       <button onClick={() => navigate(-1)} className="px-4 py-2 bg-indigo-700 text-white text-xs rounded-xl">ফিরে যান</button>
     </div>
   )
+
+  const isCashable = cheque.status === 'received' || cheque.status === 'deposited'
+  const outstanding = cheque.outstanding_amount ?? cheque.amount
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -246,7 +294,16 @@ export default function ChequeDetail() {
             <p className="text-xs text-indigo-200">পরিমাণ</p>
             <p className="text-2xl font-black">{formatBDT(cheque.amount)}</p>
           </div>
-          {cheque.is_overdue && (
+          {cheque.status === 'bounced' && outstanding > 0 && (
+            <div className="text-right">
+              <p className="text-xs text-red-300 font-semibold">বাকি আদায়</p>
+              <p className="text-lg font-black text-red-200">{formatBDT(outstanding)}</p>
+              {cheque.recovered_total > 0 && (
+                <p className="text-[10px] text-indigo-300">রিকভার: {formatBDT(cheque.recovered_total)}</p>
+              )}
+            </div>
+          )}
+          {cheque.is_overdue && cheque.status !== 'bounced' && (
             <div className="text-right">
               <p className="text-xs text-red-300 font-bold">⚠️ মেয়াদ পার</p>
               <p className="text-[10px] text-red-300">{Math.abs(cheque.days_from_cheque_date)} দিন</p>
@@ -264,9 +321,9 @@ export default function ChequeDetail() {
             <DateRow label="গ্রহণের তারিখ" value={fmtDate(cheque.received_date)} />
             <DateRow label="চেকের তারিখ" value={fmtDate(cheque.cheque_date)}
               warn={cheque.is_overdue} note={cheque.is_overdue ? `${Math.abs(cheque.days_from_cheque_date)} দিন পার` : undefined} />
-            {cheque.deposit_date && <DateRow label="ব্যাংকে জমা" value={fmtDate(cheque.deposit_date)} />}
-            {cheque.cleared_date && <DateRow label="ক্লিয়ারের তারিখ" value={fmtDate(cheque.cleared_date)} ok />}
-            {cheque.follow_up_date && <DateRow label="ফলো-আপ" value={fmtDate(cheque.follow_up_date)} />}
+            {cheque.deposit_date  && <DateRow label="ব্যাংকে জমা" value={fmtDate(cheque.deposit_date)} />}
+            {cheque.cleared_date  && <DateRow label="ক্যাশ গ্রহণ" value={fmtDate(cheque.cleared_date)} ok />}
+            {cheque.follow_up_date && <DateRow label="ফলো-আপ"      value={fmtDate(cheque.follow_up_date)} />}
           </div>
         </div>
 
@@ -287,45 +344,58 @@ export default function ChequeDetail() {
           </button>
         </div>
 
+        {/* Recovery history (bounced cheques) */}
+        {recoveries.length > 0 && (
+          <div className="bg-white rounded-2xl border border-gray-100 p-4">
+            <p className="text-xs font-black text-gray-500 uppercase tracking-wide mb-3">রিকভারি ইতিহাস</p>
+            <div className="space-y-2">
+              {recoveries.map(r => (
+                <div key={r.id} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700">{fmtDate(r.recovery_date)}</p>
+                    {r.note && <p className="text-[10px] text-gray-400">{r.note}</p>}
+                  </div>
+                  <span className="text-sm font-black text-green-700">+{formatBDT(r.amount)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between pt-1">
+                <span className="text-xs text-gray-500">মোট রিকভার</span>
+                <span className="text-sm font-black text-green-700">{formatBDT(cheque.recovered_total)}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Action buttons */}
         <div className="space-y-2">
-          {cheque.status === 'received' && (
+          {isCashable && (
             <>
-              <button onClick={() => setModal('deposit')}
-                className="w-full py-3.5 bg-indigo-700 text-white text-sm font-black rounded-2xl active:bg-indigo-800">
-                🏦 ব্যাংকে জমা দেওয়া হয়েছে
+              <button onClick={() => openModal('cash')}
+                className="w-full py-3.5 bg-green-700 text-white text-sm font-black rounded-2xl active:bg-green-800">
+                💵 নগদ গ্রহণ — কালেকশন তৈরি করুন
               </button>
-              <button onClick={() => setModal('cancel')}
+              <button onClick={() => openModal('bounce')}
+                className="w-full py-3.5 bg-red-50 text-red-700 text-sm font-semibold rounded-2xl active:bg-red-100">
+                ❌ বাউন্স হয়েছে
+              </button>
+              <button onClick={() => openModal('cancel')}
                 className="w-full py-3.5 bg-gray-100 text-gray-600 text-sm font-semibold rounded-2xl active:bg-gray-200">
                 বাতিল করুন
               </button>
             </>
           )}
 
-          {cheque.status === 'deposited' && (
-            <>
-              <button onClick={() => setModal('clear')}
-                className="w-full py-3.5 bg-green-700 text-white text-sm font-black rounded-2xl active:bg-green-800">
-                ✅ চেক ক্লিয়ার হয়েছে — কালেকশন তৈরি করুন
-              </button>
-              <button onClick={() => setModal('bounce')}
-                className="w-full py-3.5 bg-red-50 text-red-700 text-sm font-semibold rounded-2xl active:bg-red-100">
-                ❌ ব্যাংক থেকে ফেরত (বাউন্স)
-              </button>
-            </>
-          )}
-
-          {cheque.status === 'bounced' && (
-            <button onClick={() => setModal('deposit')}
-              className="w-full py-3.5 bg-indigo-700 text-white text-sm font-black rounded-2xl active:bg-indigo-800">
-              🔄 আবার জমা দিন
+          {cheque.status === 'bounced' && outstanding > 0 && (
+            <button onClick={() => openModal('recover')}
+              className="w-full py-3.5 bg-amber-600 text-white text-sm font-black rounded-2xl active:bg-amber-700">
+              💰 নগদে আদায় করুন — {formatBDT(outstanding)} বাকি
             </button>
           )}
 
           {cheque.status === 'cleared' && isSuperAdmin && (
-            <button onClick={() => setModal('reverse')}
+            <button onClick={() => openModal('reverse')}
               className="w-full py-3.5 bg-orange-50 text-orange-700 text-sm font-semibold rounded-2xl border border-orange-200">
-              ⚠️ ক্লিয়ারেন্স রিভার্স করুন (Super Admin)
+              ⚠️ ক্যাশ রিভার্স করুন (Super Admin)
             </button>
           )}
         </div>
@@ -340,9 +410,17 @@ export default function ChequeDetail() {
                   <div className="w-1.5 h-1.5 mt-1.5 rounded-full bg-indigo-400 flex-shrink-0" />
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {h.from_status && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${STATUS_COLOR[h.from_status] ?? 'bg-gray-100 text-gray-500'}`}>{STATUS_BN[h.from_status] ?? h.from_status}</span>}
-                      {h.from_status && <span className="text-[10px] text-gray-400">→</span>}
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${STATUS_COLOR[h.to_status] ?? 'bg-gray-100 text-gray-500'}`}>{STATUS_BN[h.to_status] ?? h.to_status}</span>
+                      {h.from_status && h.from_status !== h.to_status && (
+                        <>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${STATUS_COLOR[h.from_status] ?? 'bg-gray-100 text-gray-500'}`}>
+                            {STATUS_BN[h.from_status] ?? h.from_status}
+                          </span>
+                          <span className="text-[10px] text-gray-400">→</span>
+                        </>
+                      )}
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${STATUS_COLOR[h.to_status] ?? 'bg-gray-100 text-gray-500'}`}>
+                        {STATUS_BN[h.to_status] ?? h.to_status}
+                      </span>
                     </div>
                     {h.note && <p className="text-xs text-gray-500 mt-0.5">{h.note}</p>}
                     <p className="text-[10px] text-gray-400">{fmtTs(h.changed_at)}</p>
@@ -357,7 +435,7 @@ export default function ChequeDetail() {
       {/* ── Action Modals ── */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setModal(null)}>
-          <div className="bg-white w-full max-w-md rounded-t-3xl p-6 pb-8" onClick={e => e.stopPropagation()}>
+          <div className="bg-white w-full max-w-md rounded-t-3xl p-6 pb-8 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5" />
 
             {actionError && (
@@ -366,45 +444,22 @@ export default function ChequeDetail() {
               </div>
             )}
 
-            {/* Deposit modal */}
-            {modal === 'deposit' && (
+            {/* Mark as Cashed */}
+            {modal === 'cash' && (
               <>
-                <h2 className="text-base font-black text-gray-800 mb-4">ব্যাংকে জমা</h2>
-                <div className="space-y-3 mb-5">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1.5">জমার তারিখ</label>
-                    <input type="date" value={depositDate} onChange={e => setDepositDate(e.target.value)}
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1.5">নোট (ঐচ্ছিক)</label>
-                    <input value={actionNote} onChange={e => setActionNote(e.target.value)}
-                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
-                  </div>
-                </div>
-                <button onClick={handleDeposit} disabled={saving}
-                  className="w-full py-3.5 bg-indigo-700 text-white text-sm font-black rounded-2xl disabled:opacity-50">
-                  {saving ? 'সংরক্ষণ হচ্ছে…' : 'জমা রেকর্ড করুন'}
-                </button>
-              </>
-            )}
-
-            {/* Clear modal */}
-            {modal === 'clear' && (
-              <>
-                <h2 className="text-base font-black text-gray-800 mb-1">চেক ক্লিয়ার — কালেকশন তৈরি</h2>
+                <h2 className="text-base font-black text-gray-800 mb-1">নগদ গ্রহণ — কালেকশন তৈরি</h2>
                 <p className="text-xs text-green-700 bg-green-50 rounded-xl px-3 py-2 mb-4">
                   এই অ্যাকশন দোকানের বকেয়া কমাবে এবং ক্যাশবুকে কালেকশন তৈরি করবে।
                 </p>
                 <div className="space-y-3 mb-5">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1.5">ক্লিয়ারের তারিখ <span className="text-red-500">*</span></label>
-                    <input type="date" value={clearedDate} onChange={e => setClearedDate(e.target.value)}
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">তারিখ <span className="text-red-500">*</span></label>
+                    <input type="date" value={cashedDate} onChange={e => setCashedDate(e.target.value)}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-gray-500 mb-1.5">প্রাপ্ত পরিমাণ (৳) <span className="text-red-500">*</span></label>
-                    <input type="number" value={clearedAmount} onChange={e => setClearedAmount(e.target.value)}
+                    <input type="number" value={cashedAmount} onChange={e => setCashedAmount(e.target.value)}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
                   </div>
                   <div>
@@ -416,7 +471,7 @@ export default function ChequeDetail() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 mb-1.5">ব্যাংক রেফারেন্স (ঐচ্ছিক)</label>
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">ব্যাংক / রেফারেন্স (ঐচ্ছিক)</label>
                     <input value={bankRef} onChange={e => setBankRef(e.target.value)}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
                   </div>
@@ -426,14 +481,14 @@ export default function ChequeDetail() {
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
                   </div>
                 </div>
-                <button onClick={handleClear} disabled={saving}
+                <button onClick={handleCash} disabled={saving}
                   className="w-full py-3.5 bg-green-700 text-white text-sm font-black rounded-2xl disabled:opacity-50">
-                  {saving ? 'সংরক্ষণ হচ্ছে…' : '✅ কালেকশন তৈরি করুন'}
+                  {saving ? 'সংরক্ষণ হচ্ছে…' : '💵 কালেকশন তৈরি করুন'}
                 </button>
               </>
             )}
 
-            {/* Bounce modal */}
+            {/* Bounce */}
             {modal === 'bounce' && (
               <>
                 <h2 className="text-base font-black text-gray-800 mb-4">বাউন্স রেকর্ড করুন</h2>
@@ -452,7 +507,7 @@ export default function ChequeDetail() {
               </>
             )}
 
-            {/* Cancel modal */}
+            {/* Cancel */}
             {modal === 'cancel' && (
               <>
                 <h2 className="text-base font-black text-gray-800 mb-4">চেক বাতিল করুন</h2>
@@ -468,10 +523,53 @@ export default function ChequeDetail() {
               </>
             )}
 
-            {/* Reverse modal (super admin only) */}
+            {/* Recover by Cash */}
+            {modal === 'recover' && (
+              <>
+                <h2 className="text-base font-black text-gray-800 mb-1">নগদে আদায়</h2>
+                <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2 mb-4">
+                  বাউন্স চেকের বিপরীতে নগদ কালেকশন রেকর্ড করুন। আংশিক আদায়ও করা যাবে।
+                </p>
+                <div className="space-y-3 mb-5">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">তারিখ <span className="text-red-500">*</span></label>
+                    <input type="date" value={recoverDate} onChange={e => setRecoverDate(e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">
+                      পরিমাণ (৳) <span className="text-red-500">*</span>
+                      <span className="ml-1 font-normal text-gray-400">বাকি: {formatBDT(outstanding)}</span>
+                    </label>
+                    <input type="number" value={recoverAmount} onChange={e => setRecoverAmount(e.target.value)}
+                      max={outstanding}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">পেমেন্ট অ্যাকাউন্ট <span className="text-red-500">*</span></label>
+                    <select value={recoverAccId} onChange={e => setRecoverAccId(e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-white">
+                      <option value="">— নির্বাচন করুন —</option>
+                      {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 mb-1.5">নোট (ঐচ্ছিক)</label>
+                    <input value={recoverNote} onChange={e => setRecoverNote(e.target.value)}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm" />
+                  </div>
+                </div>
+                <button onClick={handleRecover} disabled={saving}
+                  className="w-full py-3.5 bg-amber-600 text-white text-sm font-black rounded-2xl disabled:opacity-50">
+                  {saving ? 'সংরক্ষণ হচ্ছে…' : '💰 আদায় রেকর্ড করুন'}
+                </button>
+              </>
+            )}
+
+            {/* Reverse (super_admin) */}
             {modal === 'reverse' && isSuperAdmin && (
               <>
-                <h2 className="text-base font-black text-gray-800 mb-1">ক্লিয়ারেন্স রিভার্স</h2>
+                <h2 className="text-base font-black text-gray-800 mb-1">ক্যাশ রিভার্স</h2>
                 <p className="text-xs text-orange-700 bg-orange-50 rounded-xl px-3 py-2 mb-4">
                   এই অ্যাকশন কালেকশন ট্র্যানজেকশন সফট-ডিলিট করবে এবং দোকানের বকেয়া পুনরুদ্ধার করবে।
                 </p>

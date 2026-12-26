@@ -32,7 +32,7 @@ interface ChequeRow {
 const STATUS_BN: Record<string, string> = {
   received:   'গৃহীত',
   deposited:  'জমা দেওয়া',
-  cleared:    'ক্লিয়ার',
+  cleared:    'নগদ গ্রহণ',
   bounced:    'বাউন্স',
   replaced:   'প্রতিস্থাপিত',
   cancelled:  'বাতিল',
@@ -187,7 +187,7 @@ export default function ChequeRegister() {
         <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
           {([
             ['all','সব'], ['active','সক্রিয়'], ['overdue','মেয়াদ পার'],
-            ['upcoming','আসছে'], ['cleared','ক্লিয়ার'], ['bounced','বাউন্স'],
+            ['upcoming','আসছে'], ['cleared','নগদ গ্রহণ'], ['bounced','বাউন্স'],
           ] as [StatusFilter, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setStatusFilter(k)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
