@@ -7,7 +7,7 @@
  * Supports bundle-based, Hantar-based, and direct KG quantity input.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { formatBDT } from '../../utils/formatBDT'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ interface WireCalculatorProps {
   compact?: boolean
 }
 
-export default function WireCalculator({ onApplyRate, compact = false }: WireCalculatorProps) {
+export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
   const prefs = loadPrefs()
 
   // ── Core state ─────────────────────────────────────────────────────────────
@@ -127,14 +127,6 @@ export default function WireCalculator({ onApplyRate, compact = false }: WireCal
   // ── Calculations ───────────────────────────────────────────────────────────
 
   const calc = useCallback((): CalcResult => {
-    const empty: CalcResult = {
-      perKgRate: null, rate25: null, rate50: null,
-      totalKg: null, hantar50: null, hantar25: null,
-      grossAmount: null, discount: null, netAmount: null,
-      bundleKg: null, complBundles: null, remLooseKg: null,
-      budgetKg: null, budgetBundles: null, budgetRem: null,
-    }
-
     // ── Rate ──────────────────────────────────────────────────────
     const rateRaw = parse(rateInput)
     let perKgRate: number | null = null

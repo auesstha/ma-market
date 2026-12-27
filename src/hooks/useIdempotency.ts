@@ -28,7 +28,7 @@
  *   uncertain   — network lost after submit; must verify before retry
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../supabase'
 
 // ── Types ─────────────────────────────────────────────────────────────────────

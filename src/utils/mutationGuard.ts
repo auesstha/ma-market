@@ -110,7 +110,7 @@ export function createGuardedSupabase<T extends SupabaseClient>(client: T): T {
     get(target, prop: string) {
       if (prop === 'from') {
         return (tableName: string) => {
-          const builder = (target.from as (t: string) => Record<string, unknown>)(tableName)
+          const builder = (target.from as unknown as (t: string) => Record<string, unknown>)(tableName)
           return wrapBuilder(builder)
         }
       }
@@ -131,7 +131,7 @@ export function createGuardedSupabase<T extends SupabaseClient>(client: T): T {
           get(storageTarget, storageProp: string) {
             if (storageProp === 'from') {
               return (bucket: string) => {
-                const bucket_obj = (storageTarget.from as (b: string) => Record<string, unknown>)(bucket)
+                const bucket_obj = (storageTarget.from as unknown as (b: string) => Record<string, unknown>)(bucket)
                 return new Proxy(bucket_obj, {
                   get(bTarget, bProp: string) {
                     if (['upload', 'update', 'remove', 'move', 'copy'].includes(bProp)) {
@@ -147,7 +147,7 @@ export function createGuardedSupabase<T extends SupabaseClient>(client: T): T {
                 })
               }
             }
-            return (storageTarget as Record<string, unknown>)[storageProp]
+            return (storageTarget as unknown as Record<string, unknown>)[storageProp]
           },
         })
       }

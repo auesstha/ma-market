@@ -160,7 +160,7 @@ export default function AccountingDoctor() {
 
       // ── 4. Pending rate deliveries treated as zero amount ─────────────────
       {
-        const { data, count } = await supabase
+        const { count } = await supabase
           .from('transactions')
           .select('id, txn_no, entry_date, qty_out_kg, amount_input', { count: 'exact' })
           .eq('entry_type', 'sale')
@@ -184,7 +184,7 @@ export default function AccountingDoctor() {
 
       // ── 5. Collections with no matching party ─────────────────────────────
       {
-        const { data, count } = await supabase
+        const { count } = await supabase
           .from('transactions')
           .select('id, txn_no, entry_date, amount_input', { count: 'exact' })
           .in('entry_type', ['customer_collection', 'customer_advance'])

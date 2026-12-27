@@ -77,8 +77,6 @@ export default function InactiveCustomerAlert({
   const [customers, setCustomers] = useState<CustomerActivity[]>([])
   const [loading,   setLoading]   = useState(true)
   const [showClass, setShowClass] = useState<InactivityClass | 'all'>('all')
-  const [thresholdDays, setThresholdDays] = useState(30)
-
   useEffect(() => { loadActivity() }, [])
 
   async function loadActivity() {
