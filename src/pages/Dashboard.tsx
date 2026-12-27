@@ -107,14 +107,14 @@ function NavRow({ icon, label, sub, onClick, iconBg = 'bg-gray-100' }: NavRowPro
 
 // ── Main Dashboard ─────────────────────────────────────────────────────────────
 export default function Dashboard() {
-  const { profile, signOut, hasPermission, hasAnyPermission, isSuperAdmin } = useAuth()
+  const { profile, signOut, hasPermission, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
   const firstName = (profile?.full_name ?? profile?.email ?? '').split(' ')[0]
 
   const [marketDaily,  setMarketDaily]  = useState<MarketDaily | null>(null)
   const [cashAccts,    setCashAccts]    = useState<CashAccount[]>([])
   const [pendingRateCount,  setPendingRateCount]  = useState<number | null>(null)
-  const [pendingOrderCount, setPendingOrderCount] = useState<number | null>(null)
+  const [_pendingOrderCount, _setPendingOrderCount] = useState<number | null>(null)
   const [myTaskCount,  setMyTaskCount]  = useState<number | null>(null)
   const [loading,      setLoading]      = useState(true)
   const [loadError,    setLoadError]    = useState<string | null>(null)
@@ -159,9 +159,7 @@ export default function Dashboard() {
         q(supabase.from('v_pending_rates').select('id', { count: 'exact', head: true })), // 2 pending rates
       ]
 
-      if (hasAnyPermission('customers')) {
-        queries.push(q(supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending')))
-      }
+      // orders table not yet in schema — skip
       if (profile?.id) {
         queries.push(q(supabase.from('tasks').select('id', { count: 'exact', head: true })
           .eq('assigned_to', profile.id).eq('status', 'pending')))
@@ -183,14 +181,8 @@ export default function Dashboard() {
         setPendingRateCount(rateRes.value.count ?? 0)
       }
 
-      // Orders (index 3 if customers permission exists)
-      if (results[3]?.status === 'fulfilled') {
-        const r = results[3] as PromiseSettledResult<{ count: number | null }>
-        if (r.status === 'fulfilled') setPendingOrderCount(r.value.count ?? 0)
-      }
-
-      // Tasks (index 4 or 3 depending on orders)
-      const taskIdx = hasAnyPermission('customers') ? 4 : 3
+      // Tasks (index 3)
+      const taskIdx = 3
       const taskResult = results[taskIdx]
       if (taskResult?.status === 'fulfilled') {
         const r = taskResult as PromiseSettledResult<{ count: number | null }>
@@ -417,12 +409,7 @@ export default function Dashboard() {
             color="bg-blue-100 text-blue-800 border border-blue-200"
             onClick={() => navigate('/tasks')} />
         )}
-        {canCustomers && pendingOrderCount !== null && pendingOrderCount > 0 && (
-          <AlertBanner icon="📋" title={`${pendingOrderCount}টি অর্ডার সম্পন্ন হয়নি`}
-            sub="অর্ডার তালিকা দেখুন" badge={pendingOrderCount}
-            color="bg-indigo-100 text-indigo-800 border border-indigo-200"
-            onClick={() => navigate('/orders')} />
-        )}
+        {/* orders feature not yet deployed */}
       </div>
 
       {/* ── BODY ───────────────────────────────────────────────────────────── */}

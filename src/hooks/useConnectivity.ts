@@ -120,7 +120,8 @@ export function useConnectivity(): ConnectivityState & { recheck: () => void; se
         status = 'slow'
       }
 
-      const isOnline = status === 'online' || status === 'slow'
+      // auth_expired means the server IS reachable (401 on anon ping is expected)
+      const isOnline = status === 'online' || status === 'slow' || status === 'auth_expired'
       __MA_IS_ONLINE__ = isOnline
       if (typeof window !== 'undefined') {
         window.__MA_IS_ONLINE__ = isOnline
