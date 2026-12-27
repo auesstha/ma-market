@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { OnlineProvider } from './contexts/OnlineContext'
 import UpdatePrompt from './components/UpdatePrompt'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
@@ -58,6 +59,10 @@ import VisitWorkspace from './pages/planner/VisitWorkspace'
 import WeeklySchedule from './pages/planner/WeeklySchedule'
 import PaymentPromises from './pages/planner/PaymentPromises'
 import AdminTaskList from './pages/admin/tasks/AdminTaskList'
+import OfflineDataCenter from './pages/offline/OfflineDataCenter'
+import CalculatorPage from './pages/calculator/CalculatorPage'
+import AccountingDoctor from './pages/doctor/AccountingDoctor'
+import InactiveCustomersPage from './pages/customers/InactiveCustomersPage'
 
 // Must be inside AuthProvider to call useAuth
 function RootRedirect() {
@@ -80,9 +85,10 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <UpdatePrompt />
-        <Routes>
+      <OnlineProvider>
+        <AuthProvider>
+          <UpdatePrompt />
+          <Routes>
           {/* Public */}
           <Route path="/"         element={<RootRedirect />} />
           <Route path="/login"    element={<Login />} />
@@ -145,11 +151,19 @@ export default function App() {
 
           <Route path="/help"          element={<ProtectedRoute><SuperAdminRoute><HelpCenter /></SuperAdminRoute></ProtectedRoute>} />
           <Route path="/help/:topicId" element={<ProtectedRoute><SuperAdminRoute><HelpDetail /></SuperAdminRoute></ProtectedRoute>} />
+          <Route path="/offline"       element={<ProtectedRoute><OfflineDataCenter /></ProtectedRoute>} />
+
+          {/* New features */}
+          <Route path="/calculator"           element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
+          <Route path="/admin/doctor"         element={<AdminRoute><AccountingDoctor /></AdminRoute>} />
+          <Route path="/customers/inactive"   element={<ProtectedRoute><ModuleRoute modules="customers"><InactiveCustomersPage /></ModuleRoute></ProtectedRoute>} />
+
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <OfflineScreen />
-        <InstallPrompt />
-      </AuthProvider>
+          </Routes>
+          <OfflineScreen />
+          <InstallPrompt />
+        </AuthProvider>
+      </OnlineProvider>
     </BrowserRouter>
   )
 }

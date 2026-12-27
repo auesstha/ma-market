@@ -5,6 +5,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import DesktopLayout from './DesktopLayout'
 import NotificationCenter from '../NotificationCenter'
 import GlobalSearch from '../GlobalSearch'
+import WireCalculatorModal from '../calculator/WireCalculatorModal'
 
 // ── Drawer nav structure ─────────────────────────────────────────
 // module: which permission module gates this link (null = always visible)
@@ -70,12 +71,20 @@ const DRAWER_SECTIONS: NavSection[] = [
     ],
   },
   {
+    header: 'বিশ্লেষণ',
+    links: [
+      { label: 'স্মার্ট ক্যালকুলেটর', path: '/calculator',          icon: '🧮' },
+      { label: 'নিষ্ক্রিয় গ্রাহক',   path: '/customers/inactive',  icon: '⚠️', module: 'customers' },
+    ],
+  },
+  {
     header: 'অ্যাডমিন',
     links: [
-      { label: 'ব্যবহারকারী',  path: '/admin/users',   icon: '👥', adminOnly: true },
-      { label: 'মাস্টার ডেটা', path: '/admin/master',  icon: '🗂',  adminOnly: true },
-      { label: 'ব্যাকআপ',      path: '/admin/backup',  icon: '📥', adminOnly: true },
-      { label: 'নির্দেশিকা',    path: '/help',          icon: '📖', adminOnly: true },
+      { label: 'ব্যবহারকারী',      path: '/admin/users',   icon: '👥', adminOnly: true },
+      { label: 'মাস্টার ডেটা',     path: '/admin/master',  icon: '🗂',  adminOnly: true },
+      { label: 'হিসাব স্বাস্থ্য',  path: '/admin/doctor',  icon: '🏥', adminOnly: true },
+      { label: 'ব্যাকআপ',          path: '/admin/backup',  icon: '📥', adminOnly: true },
+      { label: 'নির্দেশিকা',       path: '/help',          icon: '📖', adminOnly: true },
     ],
   },
 ]
@@ -410,6 +419,9 @@ export default function MobileLayout({ children }: Props) {
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
         />
+
+        {/* Wire Calculator FAB — hidden on calculator page itself */}
+        {pathname !== '/calculator' && <WireCalculatorModal />}
       </div>
     </div>
   )

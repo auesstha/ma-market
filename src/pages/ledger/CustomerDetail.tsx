@@ -9,6 +9,7 @@ import EvidenceViewer from '../../components/evidence/EvidenceViewer'
 import CustomerView from '../../components/customer/CustomerView'
 import QuickCollectionModal from '../../components/customer/QuickCollectionModal'
 import StatementGenerator from '../../components/statement/StatementGenerator'
+import CustomerDiary from '../../components/customer/CustomerDiary'
 import type { PrintColumn, PrintRow, SummaryItem } from '../../components/print/PrintStatement'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -148,6 +149,7 @@ export default function CustomerDetail() {
   const [customEnd,         setCustomEnd]         = useState('')
   const [selectedTxnGroups, setSelectedTxnGroups] = useState<string[]>([])  // empty = all
   const [selectedProducts,  setSelectedProducts]  = useState<string[]>([])  // empty = all
+  const [activeTab, setActiveTab] = useState<'ledger' | 'diary'>('ledger')
   const [showFilterPanel,        setShowFilterPanel]        = useState(false)
   const [showPrintDialog,        setShowPrintDialog]        = useState(false)
   const [showCustomerView,       setShowCustomerView]       = useState(false)
@@ -564,8 +566,37 @@ export default function CustomerDetail() {
           </div>
         )}
 
+        {/* ── Tab switcher ── */}
+        <div className="bg-white border-b border-gray-200 px-4 pt-2 pb-0">
+          <div className="flex gap-0">
+            {[
+              { key: 'ledger', label: 'লেজার' },
+              { key: 'diary',  label: '📔 ডায়েরি' },
+            ].map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key as 'ledger' | 'diary')}
+                className={`px-5 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+                  activeTab === tab.key
+                    ? 'border-blue-700 text-blue-700'
+                    : 'border-transparent text-gray-400 active:text-gray-600'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Diary tab ── */}
+        {activeTab === 'diary' && id && (
+          <div className="px-4 pt-4 pb-24">
+            <CustomerDiary partyId={id} />
+          </div>
+        )}
+
         {/* ── Filter bar ── */}
-        <div className="bg-white border-b border-gray-100">
+        <div className={`bg-white border-b border-gray-100${activeTab !== 'ledger' ? ' hidden' : ''}`}>
 
           {/* Quick txn-type chips + filter toggle */}
           <div className="px-3 py-2 flex items-center gap-2">
@@ -730,7 +761,7 @@ export default function CustomerDetail() {
       </div>
 
       {/* ── Body ── */}
-      <div className="px-3 pt-3 pb-8 space-y-2">
+      <div className={`px-3 pt-3 pb-8 space-y-2${activeTab !== 'ledger' ? ' hidden' : ''}`}>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">

@@ -245,6 +245,48 @@ export const PERMISSION_MODULES: ModuleDef[] = [
     ],
   },
 
+  // ── Calculator ────────────────────────────────────────────────────────────
+  {
+    key: 'calculator',
+    labelBn: 'স্মার্ট ক্যালকুলেটর',
+    icon: '🧮',
+    permissions: [
+      { key: 'calculator.use',                    labelBn: 'ক্যালকুলেটর ব্যবহার',           labelEn: 'Use smart calculator',              group: 'দেখা' },
+      { key: 'calculator.apply_to_form',          labelBn: 'ফর্মে রেট প্রয়োগ',               labelEn: 'Apply rate to online form',         group: 'এন্ট্রি' },
+      { key: 'calculator.manage_defaults',        labelBn: 'ডিফল্ট সেটিংস পরিবর্তন',         labelEn: 'Manage calculator defaults',         group: 'সম্পাদনা' },
+    ],
+  },
+
+  // ── Accounting Doctor ─────────────────────────────────────────────────────
+  {
+    key: 'accounting_doctor',
+    labelBn: 'হিসাব স্বাস্থ্য পরীক্ষা',
+    icon: '🏥',
+    permissions: [
+      { key: 'accounting_doctor.view',            labelBn: 'ডাক্তার রিপোর্ট দেখা',           labelEn: 'View accounting doctor report',     group: 'দেখা' },
+      { key: 'accounting_doctor.run_check',       labelBn: 'স্বাস্থ্য পরীক্ষা চালানো',        labelEn: 'Run health check',                  group: 'এন্ট্রি' },
+      { key: 'accounting_doctor.view_details',    labelBn: 'বিস্তারিত সমস্যা দেখা',           labelEn: 'View detailed discrepancies',       group: 'দেখা' },
+      { key: 'accounting_doctor.submit_correction',labelBn: 'সংশোধন অনুরোধ',                  labelEn: 'Submit correction request',         group: 'এন্ট্রি' },
+    ],
+  },
+
+  // ── Customer Intelligence ─────────────────────────────────────────────────
+  {
+    key: 'customer_intelligence',
+    labelBn: 'গ্রাহক বিশ্লেষণ',
+    icon: '📊',
+    permissions: [
+      { key: 'customer_intelligence.view_diary',      labelBn: 'ব্যবসায়িক ডায়েরি দেখা',       labelEn: 'View business diary',               group: 'দেখা' },
+      { key: 'customer_intelligence.create_note',     labelBn: 'ডায়েরি নোট তৈরি',              labelEn: 'Create diary note (online)',         group: 'এন্ট্রি' },
+      { key: 'customer_intelligence.view_private',    labelBn: 'ব্যক্তিগত নোট দেখা',           labelEn: 'View private notes',                group: 'দেখা' },
+      { key: 'customer_intelligence.view_inactive',   labelBn: 'নিষ্ক্রিয় গ্রাহক দেখা',       labelEn: 'View inactive customer alerts',     group: 'দেখা' },
+      { key: 'customer_intelligence.view_patterns',   labelBn: 'ক্রয় ধরন বিশ্লেষণ দেখা',      labelEn: 'View purchase pattern analysis',    group: 'দেখা' },
+      { key: 'customer_intelligence.view_returns',    labelBn: 'ফেরত বিশ্লেষণ দেখা',           labelEn: 'View return reason analysis',       group: 'দেখা' },
+      { key: 'customer_intelligence.manage_return_reasons', labelBn: 'ফেরতের কারণ ব্যবস্থাপনা', labelEn: 'Manage return reasons',            group: 'সম্পাদনা' },
+      { key: 'customer_intelligence.manage_inactivity', labelBn: 'নিষ্ক্রিয়তার সীমা নির্ধারণ', labelEn: 'Manage inactivity thresholds',     group: 'সম্পাদনা' },
+    ],
+  },
+
   // ── Master Data (Admin) ───────────────────────────────────────────────────
   {
     key: 'master_data',
