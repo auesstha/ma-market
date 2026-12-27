@@ -427,22 +427,9 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
           {/* Bundle mode */}
           {qtyMode === 'bundle' && !showMixed && (
             <div className="space-y-2">
-              {/* Bundle weight shortcuts */}
-              <div className="flex gap-1.5">
-                <span className="text-xs text-gray-500 self-center whitespace-nowrap">প্রতি বান্ডিল:</span>
-                {['25', '50'].map(w => (
-                  <button
-                    key={w}
-                    onClick={() => setSingleBundleWeight(w)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                      singleBundleWeight === w
-                        ? 'bg-green-600 text-white border-green-600'
-                        : 'bg-white text-gray-600 border-gray-200'
-                    }`}
-                  >
-                    {w} KG
-                  </button>
-                ))}
+              {/* Bundle weight input */}
+              <div className="flex gap-1.5 items-center">
+                <span className="text-xs text-gray-500 whitespace-nowrap">প্রতি বান্ডিল:</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -451,31 +438,19 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
                   placeholder="কেজি"
                   className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:border-green-400 focus:outline-none min-w-0"
                 />
+                <span className="text-xs text-gray-500">KG</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs text-gray-500 mb-1 block">বান্ডিল সংখ্যা</label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={bundleCount}
-                    onChange={e => setBundleCount(e.target.value)}
-                    placeholder="কতটি বান্ডিল"
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 mb-1 block">অতিরিক্ত খোলা মাল</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={looseKg}
-                    onChange={e => setLooseKg(e.target.value)}
-                    placeholder="KG"
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
-                  />
-                </div>
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">বান্ডিল সংখ্যা</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={bundleCount}
+                  onChange={e => setBundleCount(e.target.value)}
+                  placeholder="কতটি বান্ডিল"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
+                />
               </div>
               <button
                 onClick={() => setShowMixed(true)}
@@ -528,16 +503,6 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
                   onClick={() => { setShowMixed(false); setMixGroups([{ id: uid(), count: '', weight: '' }]) }}
                   className="text-xs text-gray-400 underline"
                 >সাধারণ মোড</button>
-              </div>
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">অতিরিক্ত খোলা মাল</label>
-                <input
-                  type="number" inputMode="decimal"
-                  value={looseKg}
-                  onChange={e => setLooseKg(e.target.value)}
-                  placeholder="KG"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
-                />
               </div>
             </div>
           )}
@@ -639,9 +604,7 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
                 {qtyMode === 'bundle' && r.bundleKg && (
                   <div className="flex justify-between"><span>বান্ডিলের ওজন</span><span className="font-medium">{r.bundleKg} KG</span></div>
                 )}
-                {parse(looseKg) && (
-                  <div className="flex justify-between"><span>অতিরিক্ত খোলা</span><span className="font-medium">{parse(looseKg)} KG</span></div>
-                )}
+
                 {r.totalKg && r.perKgRate && (
                   <div className="flex justify-between text-green-600 font-medium border-t border-green-100 pt-1">
                     <span>{r.totalKg} × ৳{r.perKgRate}</span>
