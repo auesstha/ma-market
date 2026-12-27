@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext'
 const inputCls = 'w-full h-12 px-4 text-base bg-gray-50 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:bg-white transition-colors'
 
 export default function Login() {
-  const { user, profile, loading } = useAuth()
+  const { user, loading } = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -15,12 +15,10 @@ export default function Login() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  // Already logged in → go to dashboard (ProtectedRoute handles pending redirect)
   useEffect(() => {
-    if (!loading && user && profile) {
-      if (profile.status === 'active') navigate('/dashboard', { replace: true })
-      else navigate('/pending', { replace: true })
-    }
-  }, [loading, user, profile])
+    if (!loading && user) navigate('/dashboard', { replace: true })
+  }, [loading, user])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -32,15 +30,19 @@ export default function Login() {
     })
 
     if (authError) {
-      setError(authError.message.toLowerCase().includes('invalid') || authError.message.toLowerCase().includes('credentials')
-        ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
-        : authError.message)
+      setError(
+        authError.message.toLowerCase().includes('invalid') || authError.message.toLowerCase().includes('credentials')
+          ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
+          : authError.message
+      )
       setSubmitting(false)
       return
     }
-    // On success: AuthContext's onAuthStateChange loads the profile,
-    // then the useEffect above redirects to /dashboard or /pending.
-    // setSubmitting stays true (button disabled) until navigation happens.
+
+    // Auth succeeded — navigate immediately.
+    // ProtectedRoute will show its own spinner while AuthContext loads the profile,
+    // then redirect to /pending if the account isn't active yet.
+    navigate('/dashboard', { replace: true })
   }
 
   return (
