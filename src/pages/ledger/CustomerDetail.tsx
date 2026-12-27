@@ -8,6 +8,7 @@ import PrintStatement from '../../components/print/PrintStatement'
 import EvidenceViewer from '../../components/evidence/EvidenceViewer'
 import CustomerView from '../../components/customer/CustomerView'
 import QuickCollectionModal from '../../components/customer/QuickCollectionModal'
+import StatementGenerator from '../../components/statement/StatementGenerator'
 import type { PrintColumn, PrintRow, SummaryItem } from '../../components/print/PrintStatement'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -147,10 +148,11 @@ export default function CustomerDetail() {
   const [customEnd,         setCustomEnd]         = useState('')
   const [selectedTxnGroups, setSelectedTxnGroups] = useState<string[]>([])  // empty = all
   const [selectedProducts,  setSelectedProducts]  = useState<string[]>([])  // empty = all
-  const [showFilterPanel,   setShowFilterPanel]   = useState(false)
-  const [showPrintDialog,   setShowPrintDialog]   = useState(false)
-  const [showCustomerView,  setShowCustomerView]  = useState(false)
-  const [showQuickCollect,  setShowQuickCollect]  = useState(false)
+  const [showFilterPanel,        setShowFilterPanel]        = useState(false)
+  const [showPrintDialog,        setShowPrintDialog]        = useState(false)
+  const [showCustomerView,       setShowCustomerView]       = useState(false)
+  const [showQuickCollect,       setShowQuickCollect]       = useState(false)
+  const [showStatementGenerator, setShowStatementGenerator] = useState(false)
   const [checkedIds,        setCheckedIds]        = useState<Set<string>>(new Set())
   const [selectMode,        setSelectMode]        = useState(false)
 
@@ -423,6 +425,16 @@ export default function CustomerDetail() {
             </div>
             {!loading && (
               <div className="flex items-center gap-1.5">
+                {/* Statement Generator */}
+                <button
+                  onClick={() => setShowStatementGenerator(true)}
+                  className="w-9 h-9 bg-green-500/70 rounded-full flex items-center justify-center active:bg-green-500/90 flex-shrink-0"
+                  title="হিসাব তৈরি ও পাঠান"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                  </svg>
+                </button>
                 {/* Customer View */}
                 <button
                   onClick={() => setShowCustomerView(true)}
@@ -541,6 +553,12 @@ export default function CustomerDetail() {
                 className="flex-1 flex flex-col items-center gap-1 bg-gray-50 text-gray-600 rounded-2xl py-2.5 active:bg-gray-100">
                 <span className="text-lg">📊</span>
                 <span className="text-[10px] font-bold">রিপোর্ট</span>
+              </button>
+              <button
+                onClick={() => setShowStatementGenerator(true)}
+                className="flex-1 flex flex-col items-center gap-1 bg-green-50 text-green-700 rounded-2xl py-2.5 active:bg-green-100">
+                <span className="text-lg">📤</span>
+                <span className="text-[10px] font-bold">পাঠান</span>
               </button>
             </div>
           </div>
@@ -1232,6 +1250,22 @@ export default function CustomerDetail() {
           currentBalance={balance}
           onClose={() => setShowQuickCollect(false)}
           onSuccess={() => { setShowQuickCollect(false); fetchData() }}
+        />
+      )}
+
+      {/* ── Statement Generator (হিসাব তৈরি ও পাঠান) ── */}
+      {showStatementGenerator && party && (
+        <StatementGenerator
+          party={party}
+          rows={printSource}
+          details={details}
+          activeDates={activeDates}
+          balance={balance}
+          openingBalance={openingBalanceForRange}
+          pendingChequeAmount={chequeSummary?.pending ?? null}
+          pendingChequeCount={chequeSummary?.count ?? null}
+          reportTitle={reportTitle}
+          onClose={() => setShowStatementGenerator(false)}
         />
       )}
     </MobileLayout>
