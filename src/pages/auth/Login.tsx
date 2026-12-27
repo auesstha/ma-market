@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react'
+import { useState, useEffect, FormEvent } from 'react'
 import { useNavigate, Link } from 'react-router'
 import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
@@ -15,40 +15,49 @@ export default function Login() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  if (!loading && user && profile) {
-    if (profile.status === 'active') navigate('/dashboard', { replace: true })
-    else navigate('/pending', { replace: true })
-  }
+  useEffect(() => {
+    if (!loading && user && profile) {
+      if (profile.status === 'active') navigate('/dashboard', { replace: true })
+      else navigate('/pending', { replace: true })
+    }
+  }, [loading, user, profile])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
     setSubmitting(true)
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(), password,
-    })
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(), password,
+      })
 
-    if (authError || !data.user) {
-      setError(authError?.message.toLowerCase().includes('invalid') || authError?.message.toLowerCase().includes('credentials')
-        ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
-        : (authError?.message ?? 'লগইন ব্যর্থ। আবার চেষ্টা করুন।'))
+      if (authError || !data.user) {
+        setError(authError?.message.toLowerCase().includes('invalid') || authError?.message.toLowerCase().includes('credentials')
+          ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
+          : (authError?.message ?? 'লগইন ব্যর্থ। আবার চেষ্টা করুন।'))
+        return
+      }
+
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('status')
+        .eq('id', data.user.id)
+        .single()
+
+      if (prof?.status === 'active') {
+        navigate('/dashboard', { replace: true })
+      } else if (prof?.status === 'inactive' || prof?.status === 'deleted') {
+        await supabase.auth.signOut()
+        setError('আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।')
+      } else {
+        navigate('/pending', { replace: true })
+      }
+    } catch {
+      setError('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।')
+    } finally {
       setSubmitting(false)
-      return
     }
-
-    const { data: profRows } = await supabase.rpc('get_my_profile')
-    const prof = profRows?.[0]
-
-    if (prof?.status === 'active') {
-      navigate('/dashboard', { replace: true })
-    } else if (prof?.status === 'inactive' || prof?.status === 'deleted') {
-      await supabase.auth.signOut()
-      setError('আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।')
-    } else {
-      navigate('/pending', { replace: true })
-    }
-    setSubmitting(false)
   }
 
   return (
