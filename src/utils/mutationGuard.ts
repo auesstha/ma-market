@@ -71,24 +71,24 @@ const MUTATION_METHODS = new Set([
  */
 function wrapBuilder(builder: Record<string, unknown>): Record<string, unknown> {
   return new Proxy(builder, {
-    get(target, prop: string) {
-      const value = target[prop]
+    get(target, prop: string | symbol) {
+      const value = Reflect.get(target, prop, target)
 
-      if (MUTATION_METHODS.has(prop)) {
+      if (typeof prop === 'string' && MUTATION_METHODS.has(prop)) {
         return (...args: unknown[]) => {
           if (!window.__MA_IS_ONLINE__) {
-            // Return a Promise that resolves to a Supabase-compatible error
             return Promise.resolve({ data: null, error: OFFLINE_ERROR, status: 503, statusText: 'Offline' })
           }
-          // Online: delegate to real method
-          return (value as (...a: unknown[]) => unknown)(...args)
+          // Preserve `this` so internal builder state is intact
+          return Reflect.apply(value as (...a: unknown[]) => unknown, target, args)
         }
       }
 
       // Chain: .select(), .eq(), .order(), .range() etc. — wrap recursively
       if (typeof value === 'function') {
         return (...args: unknown[]) => {
-          const result = (value as (...a: unknown[]) => unknown)(...args)
+          // Preserve `this` — critical for PostgREST's cloneRequestState etc.
+          const result = Reflect.apply(value as (...a: unknown[]) => unknown, target, args)
           if (result && typeof result === 'object' && !Array.isArray(result) && !(result instanceof Promise)) {
             return wrapBuilder(result as Record<string, unknown>)
           }
