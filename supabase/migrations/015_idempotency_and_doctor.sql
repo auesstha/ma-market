@@ -84,38 +84,42 @@ COMMENT ON TABLE health_check_log IS
 -- ── 4. RLS for health_check_log ───────────────────────────────────────────────
 ALTER TABLE health_check_log ENABLE ROW LEVEL SECURITY;
 
--- Only admin/super_admin can view
-CREATE POLICY "admin_can_view_health_check_log" ON health_check_log
-    FOR SELECT USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE profiles.id = auth.uid()
-            AND profiles.role IN ('admin', 'super_admin')
-            AND profiles.status = 'active'
-        )
-    );
+-- Idempotent policy creation (PostgreSQL has no CREATE POLICY IF NOT EXISTS)
+DO $$ BEGIN
+    CREATE POLICY "admin_can_view_health_check_log" ON health_check_log
+        FOR SELECT USING (
+            EXISTS (
+                SELECT 1 FROM profiles
+                WHERE profiles.id = auth.uid()
+                AND profiles.role IN ('admin', 'super_admin')
+                AND profiles.status = 'active'
+            )
+        );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- Only admin/super_admin can insert (run checks)
-CREATE POLICY "admin_can_insert_health_check_log" ON health_check_log
-    FOR INSERT WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE profiles.id = auth.uid()
-            AND profiles.role IN ('admin', 'super_admin')
-            AND profiles.status = 'active'
-        )
-    );
+DO $$ BEGIN
+    CREATE POLICY "admin_can_insert_health_check_log" ON health_check_log
+        FOR INSERT WITH CHECK (
+            EXISTS (
+                SELECT 1 FROM profiles
+                WHERE profiles.id = auth.uid()
+                AND profiles.role IN ('admin', 'super_admin')
+                AND profiles.status = 'active'
+            )
+        );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- Only super_admin can mark resolved
-CREATE POLICY "super_admin_can_update_health_check_log" ON health_check_log
-    FOR UPDATE USING (
-        EXISTS (
-            SELECT 1 FROM profiles
-            WHERE profiles.id = auth.uid()
-            AND profiles.role = 'super_admin'
-            AND profiles.status = 'active'
-        )
-    );
+DO $$ BEGIN
+    CREATE POLICY "super_admin_can_update_health_check_log" ON health_check_log
+        FOR UPDATE USING (
+            EXISTS (
+                SELECT 1 FROM profiles
+                WHERE profiles.id = auth.uid()
+                AND profiles.role = 'super_admin'
+                AND profiles.status = 'active'
+            )
+        );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- ── 5. GRANT ──────────────────────────────────────────────────────────────────
 GRANT SELECT, INSERT ON health_check_log TO authenticated;

@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
 import ModuleRoute from './components/ModuleRoute'
 import SuperAdminRoute from './components/SuperAdminRoute'
+import ErrorBoundary from './components/ErrorBoundary'
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
 import Pending from './pages/auth/Pending'
@@ -63,6 +64,7 @@ import OfflineDataCenter from './pages/offline/OfflineDataCenter'
 import CalculatorPage from './pages/calculator/CalculatorPage'
 import AccountingDoctor from './pages/doctor/AccountingDoctor'
 import InactiveCustomersPage from './pages/customers/InactiveCustomersPage'
+import SystemHealthCenter from './pages/admin/SystemHealthCenter'
 
 // Must be inside AuthProvider to call useAuth
 function RootRedirect() {
@@ -84,6 +86,7 @@ function RootRedirect() {
 
 export default function App() {
   return (
+    <ErrorBoundary module="root">
     <BrowserRouter>
       <OnlineProvider>
         <AuthProvider>
@@ -157,6 +160,7 @@ export default function App() {
           <Route path="/calculator"           element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
           <Route path="/admin/doctor"         element={<AdminRoute><AccountingDoctor /></AdminRoute>} />
           <Route path="/customers/inactive"   element={<ProtectedRoute><ModuleRoute modules="customers"><InactiveCustomersPage /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/admin/system-health"  element={<AdminRoute><SystemHealthCenter /></AdminRoute>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -165,5 +169,6 @@ export default function App() {
         </AuthProvider>
       </OnlineProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   )
 }

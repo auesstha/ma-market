@@ -82,9 +82,10 @@ const DRAWER_SECTIONS: NavSection[] = [
     links: [
       { label: 'ব্যবহারকারী',      path: '/admin/users',   icon: '👥', adminOnly: true },
       { label: 'মাস্টার ডেটা',     path: '/admin/master',  icon: '🗂',  adminOnly: true },
-      { label: 'হিসাব স্বাস্থ্য',  path: '/admin/doctor',  icon: '🏥', adminOnly: true },
-      { label: 'ব্যাকআপ',          path: '/admin/backup',  icon: '📥', adminOnly: true },
-      { label: 'নির্দেশিকা',       path: '/help',          icon: '📖', adminOnly: true },
+      { label: 'হিসাব স্বাস্থ্য',  path: '/admin/doctor',         icon: '🏥', adminOnly: true },
+      { label: 'সিস্টেম স্বাস্থ্য', path: '/admin/system-health', icon: '🩺', adminOnly: true },
+      { label: 'ব্যাকআপ',          path: '/admin/backup',         icon: '📥', adminOnly: true },
+      { label: 'নির্দেশিকা',       path: '/help',                 icon: '📖', adminOnly: true },
     ],
   },
 ]

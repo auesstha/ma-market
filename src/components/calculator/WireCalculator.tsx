@@ -99,11 +99,10 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
   const [hantarCnt, setHantarCnt] = useState('')
   const [looseKg,   setLooseKg]   = useState('')
 
-  // Bundle
-  const [singleBundleWeight, setSingleBundleWeight] = useState('25')  // default 25 KG bundles
-  const [bundleCount,        setBundleCount]         = useState('')
+  // Bundle — weight is ALWAYS derived from selected basisKg
+  const [bundleCount, setBundleCount] = useState('')
 
-  // Mixed bundles (advanced)
+  // Mixed bundles (advanced — preserved as optional)
   const [showMixed,  setShowMixed]  = useState(false)
   const [mixGroups,  setMixGroups]  = useState<BundleGroup[]>([
     { id: uid(), count: '', weight: '' },
@@ -178,19 +177,13 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
           totalKg  = r2(groupTotal + loose)
         }
       } else {
-        // single bundle type
-        const bCount  = parse(bundleCount)
-        const bWeight = parse(singleBundleWeight)
-        if (bCount !== null && bWeight !== null) {
-          bundleKg = r2(bCount * bWeight)
-          const loose = parse(looseKg) ?? 0
-          totalKg  = r2(bundleKg + loose)
-
-          // reverse calc
-          if (bWeight > 0) {
-            complBundles = Math.floor(totalKg! / bWeight)
-            remLooseKg   = r2(totalKg! - complBundles * bWeight)
-          }
+        // primary bundle mode: 1 bundle = basisKg (50 or 25)
+        const bCount = parse(bundleCount)
+        if (bCount !== null) {
+          bundleKg     = r2(bCount * basisKg)
+          totalKg      = bundleKg
+          complBundles = bCount   // always whole bundles
+          remLooseKg   = 0
         }
       }
     }
@@ -235,11 +228,8 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
     const budget = parse(budgetInput)
     if (budget !== null && perKgRate !== null && perKgRate > 0 && showBudget) {
       budgetKg = r2(budget / perKgRate)
-      const bw = parse(singleBundleWeight)
-      if (bw && bw > 0) {
-        budgetBundles = Math.floor(budgetKg / bw)
-        budgetRem     = r2(budget - budgetBundles * bw * perKgRate)
-      }
+      budgetBundles = Math.floor(budgetKg / basisKg)
+      budgetRem     = r2(budget - budgetBundles * basisKg * perKgRate)
     }
 
     return {
@@ -252,7 +242,7 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
   }, [
     basisKg, rateMode, rateInput,
     qtyMode, directKg, hantarCnt, looseKg,
-    singleBundleWeight, bundleCount,
+    bundleCount,
     showMixed, mixGroups,
     discMode, discInput,
     showBudget, budgetInput,
@@ -272,25 +262,25 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
 
   function copyResult(key: string) {
     const { perKgRate, rate25, rate50, totalKg, netAmount, grossAmount } = result
+    const selectedHantarRate = basisKg === 50 ? rate50 : rate25
     const lines: string[] = []
 
     if (rateInput) {
       lines.push(`রেট (${basisKg} KG হন্তর): ${rateInput}`)
     }
-    if (perKgRate)   lines.push(`প্রতি KG রেট: ৳${perKgRate}`)
-    if (rate25)      lines.push(`২৫ KG হন্তর: ৳${rate25}`)
-    if (rate50)      lines.push(`৫০ KG হন্তর: ৳${rate50}`)
-    if (totalKg)     lines.push(`মোট ওজন: ${totalKg} KG`)
-    if (grossAmount) lines.push(`মোট মূল্য: ৳${formatBDT(grossAmount)}`)
-    if (result.discount) lines.push(`ছাড়: ৳${formatBDT(result.discount)}`)
-    if (netAmount)   lines.push(`নিট মূল্য: ৳${formatBDT(netAmount)}`)
+    if (perKgRate)          lines.push(`প্রতি KG রেট: ৳${perKgRate}`)
+    if (selectedHantarRate) lines.push(`${basisKg} KG হন্তর: ৳${selectedHantarRate}`)
+    if (totalKg)            lines.push(`মোট ওজন: ${totalKg} KG`)
+    if (grossAmount)        lines.push(`মোট মূল্য: ${formatBDT(grossAmount)}`)
+    if (result.discount)    lines.push(`ছাড়: ${formatBDT(result.discount)}`)
+    if (netAmount)          lines.push(`নিট মূল্য: ${formatBDT(netAmount)}`)
 
     const map: Record<string, string> = {
-      perkg:   perKgRate   ? `${perKgRate}` : '',
-      rate25:  rate25      ? `${rate25}`    : '',
-      rate50:  rate50      ? `${rate50}`    : '',
-      totalkg: totalKg     ? `${totalKg}`   : '',
-      amount:  netAmount   ? `${netAmount}` : (grossAmount ? `${grossAmount}` : ''),
+      perkg:   perKgRate          ? `${perKgRate}`          : '',
+      rate25:  rate25             ? `${rate25}`             : '',
+      rate50:  rate50             ? `${rate50}`             : '',
+      totalkg: totalKg            ? `${totalKg}`            : '',
+      amount:  netAmount          ? `${netAmount}` : (grossAmount ? `${grossAmount}` : ''),
       all:     lines.join('\n'),
     }
     if (map[key]) copyText(map[key], key)
@@ -381,13 +371,12 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">৳</span>
           </div>
 
-          {/* Converted rates */}
+          {/* Converted rates — show per KG + selected basis only */}
           {r.perKgRate !== null && (
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
               {[
-                { label: 'প্রতি KG', value: r.perKgRate, key: 'perkg' },
-                { label: '২৫ KG',   value: r.rate25,    key: 'rate25' },
-                { label: '৫০ KG',   value: r.rate50,    key: 'rate50' },
+                { label: 'প্রতি KG',              value: r.perKgRate,              key: 'perkg'  },
+                { label: `${basisKg} KG হন্তর`,   value: basisKg === 50 ? r.rate50 : r.rate25, key: basisKg === 50 ? 'rate50' : 'rate25' },
               ].map(({ label, value, key }) => (
                 <button
                   key={key}
@@ -395,7 +384,7 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
                   className="bg-green-50 border border-green-200 rounded-xl py-2 px-2 text-center active:bg-green-100"
                 >
                   <div className="text-green-700 font-bold text-sm">
-                    {copied === key ? '✓ কপি' : `৳${value?.toLocaleString('bn-BD') ?? '—'}`}
+                    {copied === key ? '✓ কপি' : `৳${value?.toLocaleString('en-IN') ?? '—'}`}
                   </div>
                   <div className="text-green-500 text-xs">{label}</div>
                 </button>
@@ -427,36 +416,27 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
           {/* Bundle mode */}
           {qtyMode === 'bundle' && !showMixed && (
             <div className="space-y-2">
-              {/* Bundle weight input */}
-              <div className="flex gap-1.5 items-center">
-                <span className="text-xs text-gray-500 whitespace-nowrap">প্রতি বান্ডিল:</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={singleBundleWeight}
-                  onChange={e => setSingleBundleWeight(e.target.value)}
-                  placeholder="কেজি"
-                  className="flex-1 px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:border-green-400 focus:outline-none min-w-0"
-                />
-                <span className="text-xs text-gray-500">KG</span>
-              </div>
-
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">বান্ডিল সংখ্যা</label>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600 whitespace-nowrap">বান্ডিল সংখ্যা:</span>
                 <input
                   type="number"
                   inputMode="numeric"
                   value={bundleCount}
                   onChange={e => setBundleCount(e.target.value)}
-                  placeholder="কতটি বান্ডিল"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
+                  placeholder="0"
+                  min="1"
+                  step="1"
+                  className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl focus:border-green-500 focus:outline-none text-sm font-semibold"
                 />
+              </div>
+              <div className="text-xs text-green-600 bg-green-50 px-3 py-1.5 rounded-lg">
+                প্রতি বান্ডিল = {basisKg} KG ({basisKg === 50 ? '৫০ KG' : '২৫ KG'} হন্তর)
               </div>
               <button
                 onClick={() => setShowMixed(true)}
                 className="text-xs text-green-600 underline"
               >
-                + মিশ্র বান্ডিল যোগ করুন
+                + মিশ্র বান্ডিল (অ্যাডভান্সড)
               </button>
             </div>
           )}
@@ -547,18 +527,16 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
           <div className="bg-green-50 border border-green-200 rounded-2xl p-4 space-y-3">
 
             {r.totalKg !== null && (
-              <div className="grid grid-cols-3 gap-2 text-center border-b border-green-200 pb-3">
+              <div className="grid grid-cols-2 gap-2 text-center border-b border-green-200 pb-3">
                 <div>
                   <div className="text-green-700 font-bold text-base">{r.totalKg} KG</div>
                   <div className="text-green-500 text-xs">সর্বমোট ওজন</div>
                 </div>
                 <div>
-                  <div className="text-green-700 font-bold text-base">{r.hantar50} হন্তর</div>
-                  <div className="text-green-500 text-xs">৫০ KG হন্তর</div>
-                </div>
-                <div>
-                  <div className="text-green-700 font-bold text-base">{r.hantar25} হন্তর</div>
-                  <div className="text-green-500 text-xs">২৫ KG হন্তর</div>
+                  <div className="text-green-700 font-bold text-base">
+                    {basisKg === 50 ? r.hantar50 : r.hantar25} হন্তর
+                  </div>
+                  <div className="text-green-500 text-xs">{basisKg} KG হন্তর</div>
                 </div>
               </div>
             )}
@@ -567,14 +545,14 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
               <div className="text-center">
                 {r.discount ? (
                   <>
-                    <div className="text-gray-500 text-sm line-through">৳{formatBDT(r.grossAmount)}</div>
-                    <div className="text-red-600 text-xs">ছাড়: ৳{formatBDT(r.discount)}</div>
-                    <div className="text-green-700 font-bold text-2xl">৳{formatBDT(r.netAmount!)}</div>
+                    <div className="text-gray-500 text-sm line-through">{formatBDT(r.grossAmount)}</div>
+                    <div className="text-red-600 text-xs">ছাড়: {formatBDT(r.discount)}</div>
+                    <div className="text-green-700 font-bold text-2xl">{formatBDT(r.netAmount!)}</div>
                     <div className="text-green-500 text-xs">নিট মূল্য</div>
                   </>
                 ) : (
                   <>
-                    <div className="text-green-700 font-bold text-2xl">৳{formatBDT(r.grossAmount)}</div>
+                    <div className="text-green-700 font-bold text-2xl">{formatBDT(r.grossAmount)}</div>
                     <div className="text-green-500 text-xs">মোট মালের মূল্য</div>
                   </>
                 )}
@@ -584,7 +562,7 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
             {/* Reverse bundle calc */}
             {r.complBundles !== null && qtyMode === 'bundle' && showDetail && (
               <div className="text-xs text-gray-500 border-t border-green-200 pt-2">
-                <span className="font-medium">{r.complBundles}</span> বান্ডিল ({singleBundleWeight} KG) + {r.remLooseKg} KG বাকি
+                <span className="font-medium">{r.complBundles}</span> বান্ডিল ({basisKg} KG) + {r.remLooseKg} KG বাকি
               </div>
             )}
 
@@ -599,16 +577,16 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
             {showDetail && (
               <div className="text-xs text-gray-600 space-y-1 border-t border-green-200 pt-2">
                 {r.perKgRate && <div className="flex justify-between"><span>প্রতি KG রেট</span><span className="font-medium">৳{r.perKgRate}</span></div>}
-                {r.rate25    && <div className="flex justify-between"><span>২৫ KG হন্তর রেট</span><span className="font-medium">৳{r.rate25}</span></div>}
-                {r.rate50    && <div className="flex justify-between"><span>৫০ KG হন্তর রেট</span><span className="font-medium">৳{r.rate50}</span></div>}
+                {basisKg === 50 && r.rate50 && <div className="flex justify-between"><span>৫০ KG হন্তর রেট</span><span className="font-medium">৳{r.rate50}</span></div>}
+                {basisKg === 25 && r.rate25 && <div className="flex justify-between"><span>২৫ KG হন্তর রেট</span><span className="font-medium">৳{r.rate25}</span></div>}
                 {qtyMode === 'bundle' && r.bundleKg && (
-                  <div className="flex justify-between"><span>বান্ডিলের ওজন</span><span className="font-medium">{r.bundleKg} KG</span></div>
+                  <div className="flex justify-between"><span>বান্ডিলের ওজন ({parse(bundleCount) ?? '?'} × {basisKg} KG)</span><span className="font-medium">{r.bundleKg} KG</span></div>
                 )}
 
                 {r.totalKg && r.perKgRate && (
                   <div className="flex justify-between text-green-600 font-medium border-t border-green-100 pt-1">
                     <span>{r.totalKg} × ৳{r.perKgRate}</span>
-                    <span>৳{r.grossAmount?.toLocaleString()}</span>
+                    <span>{formatBDT(r.grossAmount!)}</span>
                   </div>
                 )}
               </div>
@@ -694,8 +672,8 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
                   </div>
                   {r.budgetBundles !== null && (
                     <div className="flex justify-between text-xs text-blue-500">
-                      <span>= {r.budgetBundles} বান্ডিল ({singleBundleWeight} KG ভিত্তিক)</span>
-                      {r.budgetRem !== null && r.budgetRem > 0 && <span>বাকি ৳{formatBDT(r.budgetRem)}</span>}
+                      <span>= {r.budgetBundles} বান্ডিল ({basisKg} KG ভিত্তিক)</span>
+                      {r.budgetRem !== null && r.budgetRem > 0 && <span>বাকি {formatBDT(r.budgetRem)}</span>}
                     </div>
                   )}
                 </div>
@@ -710,11 +688,10 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
             <div className="text-xs text-gray-400 mb-2">দ্রুত কপি</div>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { key: 'perkg',   label: `KG রেট: ৳${r.perKgRate ?? '—'}` },
-                { key: 'rate25',  label: `২৫ KG: ৳${r.rate25 ?? '—'}` },
-                { key: 'rate50',  label: `৫০ KG: ৳${r.rate50 ?? '—'}` },
+                { key: 'perkg',                                   label: `KG রেট: ৳${r.perKgRate ?? '—'}` },
+                { key: basisKg === 50 ? 'rate50' : 'rate25',     label: `${basisKg} KG: ৳${(basisKg === 50 ? r.rate50 : r.rate25) ?? '—'}` },
                 { key: 'totalkg', label: `${r.totalKg ?? '—'} KG` },
-                { key: 'amount',  label: `৳${formatBDT(r.netAmount ?? r.grossAmount ?? 0)}` },
+                { key: 'amount',  label: `${formatBDT(r.netAmount ?? r.grossAmount ?? 0)}` },
                 { key: 'all',     label: 'সম্পূর্ণ কপি' },
               ].map(({ key, label }) => (
                 <button

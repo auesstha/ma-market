@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { User } from '@supabase/supabase-js'
 import { supabase } from '../supabase'
+import { captureEvent } from '../lib/diagnostics'
 
 export interface Profile {
   id: string
@@ -95,29 +96,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    // Add a hard timeout so loading never hangs indefinitely on weak networks
+    const timeout = setTimeout(() => setLoading(false), 8000)
+
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
-        setUser(session.user)
-        await loadUser(session.user)
+      try {
+        if (session?.user) {
+          setUser(session.user)
+          await loadUser(session.user)
+        }
+      } catch (err) {
+        // Network failure — session exists but profile fetch failed.
+        // Keep user set so they stay on the app; profile will be null.
+        if (session?.user) setUser(session.user)
+        captureEvent({
+          event_type:      'auth_error',
+          source_category: 'auth',
+          severity:        'high',
+          error_message:   (err as Error)?.message?.slice(0, 200),
+          startup_stage:   'load_user',
+          network_status:  navigator.onLine ? 'online' : 'offline',
+          app_module:      'AuthContext',
+        })
+      } finally {
+        clearTimeout(timeout)
+        setLoading(false)
       }
+    }).catch(() => {
+      clearTimeout(timeout)
       setLoading(false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        if (session?.user) {
-          setUser(session.user)
-          await loadUser(session.user)
-        } else {
-          setUser(null)
-          setProfile(null)
-          setPermissions([])
-          setGrants([])
-          setPreviewingAs(null)
-          setPreviewProfile(null)
-          setPreviewGrants([])
+        try {
+          if (session?.user) {
+            setUser(session.user)
+            await loadUser(session.user)
+          } else {
+            setUser(null)
+            setProfile(null)
+            setPermissions([])
+            setGrants([])
+            setPreviewingAs(null)
+            setPreviewProfile(null)
+            setPreviewGrants([])
+          }
+        } catch {
+          // Profile fetch failed on network error — keep existing state
+        } finally {
+          setLoading(false)
         }
-        setLoading(false)
       }
     )
 
