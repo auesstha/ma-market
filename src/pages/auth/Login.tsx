@@ -27,37 +27,20 @@ export default function Login() {
     setError('')
     setSubmitting(true)
 
-    try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(), password,
-      })
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(), password,
+    })
 
-      if (authError || !data.user) {
-        setError(authError?.message.toLowerCase().includes('invalid') || authError?.message.toLowerCase().includes('credentials')
-          ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
-          : (authError?.message ?? 'লগইন ব্যর্থ। আবার চেষ্টা করুন।'))
-        return
-      }
-
-      const { data: prof } = await supabase
-        .from('profiles')
-        .select('status')
-        .eq('id', data.user.id)
-        .single()
-
-      if (prof?.status === 'active') {
-        navigate('/dashboard', { replace: true })
-      } else if (prof?.status === 'inactive' || prof?.status === 'deleted') {
-        await supabase.auth.signOut()
-        setError('আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।')
-      } else {
-        navigate('/pending', { replace: true })
-      }
-    } catch {
-      setError('নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।')
-    } finally {
+    if (authError) {
+      setError(authError.message.toLowerCase().includes('invalid') || authError.message.toLowerCase().includes('credentials')
+        ? 'ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।'
+        : authError.message)
       setSubmitting(false)
+      return
     }
+    // On success: AuthContext's onAuthStateChange loads the profile,
+    // then the useEffect above redirects to /dashboard or /pending.
+    // setSubmitting stays true (button disabled) until navigation happens.
   }
 
   return (
