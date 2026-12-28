@@ -292,7 +292,7 @@ export default function StatementGenerator({
           top: 0,
           pointerEvents: 'none',
           zIndex: -1,
-          width: 480,
+          width: 560,
         }}
         aria-hidden="true"
       >
@@ -478,7 +478,7 @@ export default function StatementGenerator({
                 <p className="text-xs text-gray-500 mb-3 font-semibold">লাইভ প্রিভিউ (রপ্তানি এই মতো দেখাবে)</p>
                 <div
                   className="border border-gray-200 rounded-2xl overflow-hidden"
-                  style={{ transform: 'scale(0.72)', transformOrigin: 'top left', width: '139%' }}
+                  style={{ transform: 'scale(0.63)', transformOrigin: 'top left', width: '159%' }}
                 >
                   <StatementCanvas
                     shopName={party.name}
@@ -495,7 +495,7 @@ export default function StatementGenerator({
                     cols={cols}
                     sects={sects}
                     notes={notes}
-                    width={480}
+                    width={560}
                   />
                 </div>
               </div>
