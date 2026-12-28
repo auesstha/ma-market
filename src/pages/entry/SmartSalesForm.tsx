@@ -132,6 +132,13 @@ export default function SmartSalesForm() {
   const [error,       setError]       = useState<string | null>(null)
   const [success,     setSuccess]     = useState(false)
 
+  // ── Scroll to top on mount (desktop layout retains scroll position) ───────
+  useEffect(() => {
+    const mainEl = document.querySelector('main')
+    if (mainEl) mainEl.scrollTop = 0
+    else window.scrollTo(0, 0)
+  }, [])
+
   // ── Load master data ───────────────────────────────────────────────────────
   useEffect(() => {
     async function load() {
