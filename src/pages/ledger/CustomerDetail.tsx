@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { supabase } from '../../supabase'
+import { useAuth } from '../../contexts/AuthContext'
 import MobileLayout from '../../components/layout/MobileLayout'
 import { formatBDT } from '../../utils/formatBDT'
 import { exportToExcel } from '../../utils/exportUtils'
@@ -136,6 +137,8 @@ function slugify(s: string) {
 export default function CustomerDetail() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
+  const { profile } = useAuth()
+  const canSetRate = profile?.role === 'super_admin' || profile?.role === 'admin'
 
   const [party,   setParty]   = useState<PartyInfo | null>(null)
   const [rows,    setRows]    = useState<LedgerRow[]>([])
@@ -157,6 +160,70 @@ export default function CustomerDetail() {
   const [showStatementGenerator, setShowStatementGenerator] = useState(false)
   const [checkedIds,        setCheckedIds]        = useState<Set<string>>(new Set())
   const [selectMode,        setSelectMode]        = useState(false)
+
+  // ── Set Rate modal ────────────────────────────────────────────────────────
+  const [rateModal, setRateModal] = useState<{
+    txnId: string; txnNo: string; productName: string | null
+    qty: number | null; currentRate: number | null; currentDiscount: number | null
+    isPending: boolean
+  } | null>(null)
+  const [rateInput,     setRateInput]     = useState('')
+  const [discountInput, setDiscountInput] = useState('')
+  const [rateSaving,    setRateSaving]    = useState(false)
+  const [rateError,     setRateError]     = useState<string | null>(null)
+
+  function openRateModal(r: LedgerRow) {
+    const det = details[r.id]
+    setRateInput(det?.rate != null ? String(det.rate) : '')
+    setDiscountInput(det?.discount != null && det.discount > 0 ? String(det.discount) : '')
+    setRateError(null)
+    setRateModal({
+      txnId:           r.id,
+      txnNo:           r.txn_no,
+      productName:     det?.product_name ?? null,
+      qty:             det?.qty_out_kg ?? null,
+      currentRate:     det?.rate ?? null,
+      currentDiscount: det?.discount ?? null,
+      isPending:       r.rate_status === 'pending',
+    })
+  }
+
+  async function handleSaveRate() {
+    if (!rateModal || !profile) return
+    const rate = parseFloat(rateInput)
+    if (!rateInput || isNaN(rate) || rate <= 0) { setRateError('সঠিক রেট দিন'); return }
+    setRateSaving(true); setRateError(null)
+    try {
+      const discount = parseFloat(discountInput) || 0
+      const { error: upErr } = await supabase
+        .from('transactions')
+        .update({
+          rate,
+          discount,
+          rate_status:  'confirmed',
+          updated_by:   profile.id,
+          updated_at:   new Date().toISOString(),
+        })
+        .eq('id', rateModal.txnId)
+      if (upErr) throw upErr
+
+      await supabase.from('audit_log').insert({
+        performed_by: profile.id,
+        action:       rateModal.isPending ? 'set_pending_rate' : 'correct_rate',
+        target_table: 'transactions',
+        target_id:    rateModal.txnId,
+        old_value:    { rate: rateModal.currentRate, discount: rateModal.currentDiscount, rate_status: rateModal.isPending ? 'pending' : 'confirmed' },
+        new_value:    { rate, discount, rate_status: 'confirmed' },
+      })
+
+      setRateModal(null)
+      fetchData()
+    } catch (e: unknown) {
+      setRateError(e instanceof Error ? e.message : 'সংরক্ষণ ব্যর্থ হয়েছে')
+    } finally {
+      setRateSaving(false)
+    }
+  }
 
   // ── Cheque summary for this shop ──────────────────────────────────────────
   const [chequeSummary, setChequeSummary] = useState<{
@@ -901,19 +968,42 @@ export default function CustomerDetail() {
 
                     {/* Card header strip */}
                     <div className={`${style.bg} px-4 py-2.5 flex items-center justify-between gap-3`}>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
                         <span className="text-base">{style.icon}</span>
-                        <div>
-                          <span className={`text-xs font-bold ${style.text}`}>
-                            {ENTRY_TYPE_BN[r.entry_type] ?? r.entry_type}
-                          </span>
-                          {r.rate_status === 'pending' && (
-                            <span className="ml-2 text-[9px] bg-amber-100 text-amber-700 font-bold px-1.5 py-0.5 rounded-full">রেট বাকি</span>
-                          )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            <span className={`text-xs font-bold ${style.text}`}>
+                              {ENTRY_TYPE_BN[r.entry_type] ?? r.entry_type}
+                            </span>
+                            {r.rate_status === 'pending' && (
+                              <span className="text-[9px] bg-amber-100 text-amber-700 font-bold px-1.5 py-0.5 rounded-full">রেট বাকি</span>
+                            )}
+                          </div>
                           <p className="text-[10px] text-gray-400 mt-0.5">{fmtDate(r.entry_date)}</p>
                         </div>
                       </div>
-                      <p className="text-[10px] font-mono text-gray-400">{r.txn_no}</p>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {/* Set / Edit rate button — admin only, sale transactions only */}
+                        {canSetRate && r.entry_type === 'sale' && !selectMode && (
+                          r.rate_status === 'pending' ? (
+                            <button
+                              onClick={e => { e.stopPropagation(); openRateModal(r) }}
+                              className="text-[10px] font-bold bg-amber-500 text-white px-2.5 py-1 rounded-full active:bg-amber-600"
+                            >
+                              রেট দিন
+                            </button>
+                          ) : (
+                            <button
+                              onClick={e => { e.stopPropagation(); openRateModal(r) }}
+                              className="text-[10px] font-semibold text-gray-400 hover:text-gray-600 px-1.5 py-0.5 rounded-lg hover:bg-gray-100"
+                              title="রেট সংশোধন করুন"
+                            >
+                              ✏️
+                            </button>
+                          )
+                        )}
+                        <p className="text-[10px] font-mono text-gray-400">{r.txn_no}</p>
+                      </div>
                     </div>
 
                     {/* Card body */}
@@ -1282,6 +1372,100 @@ export default function CustomerDetail() {
           onClose={() => setShowQuickCollect(false)}
           onSuccess={() => { setShowQuickCollect(false); fetchData() }}
         />
+      )}
+
+      {/* ── Set / Correct Rate Modal ── */}
+      {rateModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={() => setRateModal(null)}>
+          <div className="bg-white w-full max-w-md rounded-t-3xl px-5 pt-5 pb-8 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+
+            {/* Header */}
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h2 className="text-base font-black text-gray-800">
+                  {rateModal.isPending ? 'রেট নির্ধারণ করুন' : 'রেট সংশোধন করুন'}
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">{rateModal.txnNo}</p>
+              </div>
+              {rateModal.isPending && (
+                <span className="text-[10px] bg-amber-100 text-amber-700 font-bold px-2 py-1 rounded-full">রেট বাকি</span>
+              )}
+            </div>
+
+            {/* Transaction info */}
+            <div className="bg-gray-50 rounded-2xl px-4 py-3 mb-4 space-y-1">
+              {rateModal.productName && (
+                <div className="flex justify-between">
+                  <span className="text-xs text-gray-500">পণ্য</span>
+                  <span className="text-xs font-semibold text-gray-800">{rateModal.productName}</span>
+                </div>
+              )}
+              {rateModal.qty != null && rateModal.qty > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-xs text-gray-500">পরিমাণ</span>
+                  <span className="text-xs font-semibold text-gray-800">{rateModal.qty.toLocaleString()} কেজি</span>
+                </div>
+              )}
+              {!rateModal.isPending && rateModal.currentRate != null && (
+                <div className="flex justify-between">
+                  <span className="text-xs text-gray-500">বর্তমান রেট</span>
+                  <span className="text-xs font-semibold text-orange-600">{formatBDT(rateModal.currentRate)} / কেজি</span>
+                </div>
+              )}
+              {rateModal.qty != null && rateModal.qty > 0 && parseFloat(rateInput) > 0 && (
+                <div className="flex justify-between border-t border-gray-200 pt-1 mt-1">
+                  <span className="text-xs text-gray-500">নিট বিল</span>
+                  <span className="text-xs font-black text-green-700">
+                    {formatBDT(rateModal.qty * parseFloat(rateInput) - (parseFloat(discountInput) || 0))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Rate input */}
+            <div className="mb-3">
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                নতুন রেট (৳/কেজি) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number" inputMode="decimal" placeholder="রেট লিখুন"
+                value={rateInput}
+                onChange={e => setRateInput(e.target.value)}
+                autoFocus
+                className="w-full border-2 border-gray-200 focus:border-green-500 rounded-xl px-4 py-3 text-lg font-bold text-gray-800 outline-none"
+              />
+            </div>
+
+            {/* Discount input */}
+            <div className="mb-4">
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">ছাড় (৳) — ঐচ্ছিক</label>
+              <input
+                type="number" inputMode="decimal" placeholder="০"
+                value={discountInput}
+                onChange={e => setDiscountInput(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 outline-none focus:border-green-400"
+              />
+            </div>
+
+            {rateError && (
+              <div className="mb-3 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-sm text-red-700">{rateError}</div>
+            )}
+
+            <div className="flex gap-3">
+              <button onClick={() => setRateModal(null)}
+                className="flex-1 h-12 rounded-xl border-2 border-gray-200 text-gray-600 font-semibold text-sm">
+                বাতিল
+              </button>
+              <button onClick={handleSaveRate} disabled={rateSaving}
+                className="flex-1 h-12 rounded-xl bg-green-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 active:bg-green-800">
+                {rateSaving
+                  ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  : rateModal.isPending ? 'রেট সেভ করুন' : 'সংশোধন সেভ করুন'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Statement Generator (হিসাব তৈরি ও পাঠান) ── */}
