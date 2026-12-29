@@ -7,6 +7,8 @@ interface Product {
   id: string
   code: string
   name: string
+  name_bn: string | null
+  name_en: string | null
   type: string
   size: string | null
   unit: string
@@ -25,7 +27,8 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 const BLANK: Omit<Product, 'id'> = {
-  code: '', name: '', type: 'black_wire', size: '', unit: 'KG',
+  code: '', name: '', name_bn: null, name_en: null,
+  type: 'black_wire', size: '', unit: 'KG',
   opening_qty: 0, opening_rate: 0, coating_kg_per_1000: 0, status: 'active',
 }
 
@@ -45,10 +48,19 @@ function FormFields({ form, setForm, codeErr, nameErr }: {
         {codeErr && <p className="text-xs text-red-500 mt-1">{codeErr}</p>}
       </div>
       <div>
-        <label className="text-xs text-gray-500 font-medium">নাম *</label>
+        <label className="text-xs text-gray-500 font-medium">নাম (বাংলা) *</label>
         <input className={`w-full border rounded-xl px-3 py-2 text-sm mt-1 ${nameErr ? 'border-red-400' : 'border-gray-200'}`}
-          value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="পণ্যের নাম" />
+          value={form.name_bn ?? form.name}
+          onChange={e => setForm({ ...form, name_bn: e.target.value, name: e.target.value })}
+          placeholder="বাংলায় পণ্যের নাম (যেমন: ১২ জিআই তার)" />
         {nameErr && <p className="text-xs text-red-500 mt-1">{nameErr}</p>}
+      </div>
+      <div>
+        <label className="text-xs text-gray-500 font-medium">নাম (English)</label>
+        <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mt-1"
+          value={form.name_en ?? ''}
+          onChange={e => setForm({ ...form, name_en: e.target.value })}
+          placeholder="English product name (e.g. 12 GI WIRE)" />
       </div>
       <div>
         <label className="text-xs text-gray-500 font-medium">ধরন</label>
@@ -133,9 +145,12 @@ export default function ProductMaster() {
     if (!newForm.code.trim()) { setCodeError('কোড আবশ্যক'); return }
     if (!newForm.name.trim()) { setNameError('নাম আবশ্যক'); return }
     setSaving(true)
+    const bnName = newForm.name_bn?.trim() || newForm.name.trim()
     const { error } = await supabase.from('products').insert({
       code: newForm.code.trim(),
       name: newForm.name.trim(),
+      name_bn: bnName || null,
+      name_en: newForm.name_en?.trim() || null,
       type: newForm.type,
       size: newForm.size?.trim() || null,
       unit: newForm.unit || 'KG',
@@ -162,9 +177,12 @@ export default function ProductMaster() {
     if (!editForm.code.trim()) { setCodeError('কোড আবশ্যক'); return }
     if (!editForm.name.trim()) { setNameError('নাম আবশ্যক'); return }
     setSaving(true)
+    const bnName = editForm.name_bn?.trim() || editForm.name.trim()
     const { error } = await supabase.from('products').update({
       code: editForm.code.trim(),
       name: editForm.name.trim(),
+      name_bn: bnName || null,
+      name_en: editForm.name_en?.trim() || null,
       type: editForm.type,
       size: editForm.size?.trim() || null,
       unit: editForm.unit || 'KG',
@@ -189,8 +207,9 @@ export default function ProductMaster() {
     setNameError(''); setCodeError('')
     setEditId(item.id)
     setEditForm({
-      code: item.code, name: item.name, type: item.type,
-      size: item.size ?? '', unit: item.unit,
+      code: item.code, name: item.name,
+      name_bn: item.name_bn ?? item.name, name_en: item.name_en ?? '',
+      type: item.type, size: item.size ?? '', unit: item.unit,
       opening_qty: item.opening_qty, opening_rate: item.opening_rate,
       coating_kg_per_1000: item.coating_kg_per_1000, status: item.status,
     })

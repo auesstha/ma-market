@@ -72,6 +72,15 @@ export default function GrantEditor({
   )
   const [, setSavingFlag] = useState(false)
 
+  // Entry language assignment
+  type EntryLang = 'bn' | 'en' | 'both'
+  const [entryLanguage, setEntryLanguage] = useState<EntryLang>(
+    ((user as ProfileWithPerms & { assigned_entry_language?: EntryLang }).assigned_entry_language) ?? 'bn'
+  )
+  const [originalEntryLanguage] = useState<EntryLang>(
+    ((user as ProfileWithPerms & { assigned_entry_language?: EntryLang }).assigned_entry_language) ?? 'bn'
+  )
+
   // Lock body scroll
   useEffect(() => {
     document.body.style.overflow = 'hidden'
@@ -87,10 +96,11 @@ export default function GrantEditor({
   // Warn on page unload if unsaved changes
   const hasChanges = useMemo(() => {
     if (role !== originalRole.current) return true
+    if (entryLanguage !== originalEntryLanguage) return true
     if (selectedKeys.size !== originalKeys.size) return true
     for (const k of selectedKeys) if (!originalKeys.has(k)) return true
     return false
-  }, [selectedKeys, originalKeys, role])
+  }, [selectedKeys, originalKeys, role, entryLanguage, originalEntryLanguage])
 
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -221,15 +231,15 @@ export default function GrantEditor({
       })
       if (rpcErr) throw new Error('ভূমিকা/অনুমতি আপডেট ব্যর্থ: ' + rpcErr.message)
 
-      // 2. Update is_sales_entry_only flag if changed (super_admin only action)
-      if (isSalesEntryOnly !== originalSalesEntryOnly) {
+      // 2. Update is_sales_entry_only + assigned_entry_language if changed (super_admin only action)
+      if (isSalesEntryOnly !== originalSalesEntryOnly || entryLanguage !== originalEntryLanguage) {
         setSavingFlag(true)
         const { error: flagErr } = await supabase
           .from('profiles')
-          .update({ is_sales_entry_only: isSalesEntryOnly })
+          .update({ is_sales_entry_only: isSalesEntryOnly, assigned_entry_language: entryLanguage })
           .eq('id', user.id)
         setSavingFlag(false)
-        if (flagErr) throw new Error('প্রতিবন্ধী প্রোফাইল আপডেট ব্যর্থ: ' + flagErr.message)
+        if (flagErr) throw new Error('প্রোফাইল আপডেট ব্যর্থ: ' + flagErr.message)
       }
 
       // 3. Atomically replace granular grants via SECURITY DEFINER RPC
@@ -368,6 +378,26 @@ export default function GrantEditor({
             />
             <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-orange-500"></div>
           </label>
+        </div>
+
+        {/* Entry language assignment */}
+        <div className="flex items-center justify-between mb-2 py-1 px-2 bg-blue-50 rounded-xl border border-blue-200">
+          <div className="flex items-center gap-2">
+            <span className="text-sm">🌐</span>
+            <div>
+              <p className="text-xs font-bold text-blue-800">এন্ট্রি ভাষা</p>
+              <p className="text-[10px] text-blue-600">বিক্রয় ফর্মে নাম প্রদর্শনের ভাষা</p>
+            </div>
+          </div>
+          <select
+            value={entryLanguage}
+            onChange={e => setEntryLanguage(e.target.value as EntryLang)}
+            className="border border-blue-200 bg-white rounded-lg px-2 py-1 text-xs font-semibold text-blue-800 focus:outline-none focus:border-blue-400"
+          >
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+            <option value="both">বাংলা + English</option>
+          </select>
         </div>
 
         <div className="flex gap-2 overflow-x-auto pb-1 items-center">

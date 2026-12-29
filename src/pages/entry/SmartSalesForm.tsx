@@ -13,11 +13,12 @@ import { formatBDT } from '../../utils/formatBDT'
 
 import MobileLayout from '../../components/layout/MobileLayout'
 import { getMandatoryBundleKg, getEffectiveBundleKg, bundleLabel } from '../../utils/bundlePolicy'
+import { resolveName, resolveOptionLabel } from '../../utils/languagePolicy'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface Customer       { id: string; name: string; phone: string | null }
-interface ProductOption  { id: string; code: string; name: string; size: string | null; type: string }
+interface Customer       { id: string; name: string; name_bn?: string | null; name_en?: string | null; phone: string | null }
+interface ProductOption  { id: string; code: string; name: string; name_bn?: string | null; name_en?: string | null; size: string | null; type: string }
 interface PaymentAccount { id: string; name: string }
 
 interface StockRow {
@@ -98,7 +99,7 @@ type SaleMode = 'direct' | 'order'
 export default function SmartSalesForm() {
   const navigate       = useNavigate()
   const [params]       = useSearchParams()
-  const { profile, isSalesEntryOnly } = useAuth()
+  const { profile, isSalesEntryOnly, entryLanguage } = useAuth()
   const online         = useOnline()
   const isAdmin        = profile?.role === 'super_admin' || profile?.role === 'admin'
 
@@ -149,8 +150,8 @@ export default function SmartSalesForm() {
   useEffect(() => {
     async function load() {
       const [{ data: cust }, { data: prd }, { data: acc }, { data: bc }] = await Promise.all([
-        supabase.from('parties').select('id,name,phone').eq('type','customer').eq('status','active').order('name'),
-        supabase.from('products').select('id,code,name,size,type').eq('status','active').order('name'),
+        supabase.from('parties').select('id,name,name_bn,name_en,phone').eq('type','customer').eq('status','active').order('name'),
+        supabase.from('products').select('id,code,name,name_bn,name_en,size,type').eq('status','active').order('name'),
         supabase.from('payment_accounts').select('id,name').eq('status','active').order('name'),
         supabase.from('books_closed').select('closed_up_to').order('closed_up_to',{ascending:false}).limit(1).maybeSingle(),
       ])
@@ -277,7 +278,8 @@ export default function SmartSalesForm() {
     if (filledLines.length === 0) return 'কমপক্ষে একটি পণ্যের পরিমাণ দিন'
     for (const l of filledLines) {
       if (!l.ratePending && !l.rate) {
-        const pName = products.find(p => p.id === l.productId)?.name ?? ''
+        const _prod = products.find(p => p.id === l.productId)
+        const pName = _prod ? resolveName(_prod, entryLanguage) : ''
         return `"${pName}" — রেট দিন অথবা "রেট বাকি" চেক করুন`
       }
     }
@@ -363,7 +365,8 @@ export default function SmartSalesForm() {
     }
   }
 
-  const customerName = customers.find(c => c.id === partyId)?.name ?? '—'
+  const _cust = customers.find(c => c.id === partyId)
+  const customerName = _cust ? resolveName(_cust, entryLanguage) : '—'
   const isBackdate   = entryDate !== today
   const filteredCustomers = customerSearch
     ? customers.filter(c => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
@@ -427,7 +430,7 @@ export default function SmartSalesForm() {
                 <div key={l.uid} className={`px-4 py-3 ${i > 0 ? 'border-t border-gray-100' : ''}`}>
                   <div className="flex justify-between items-start gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-800 truncate">{p?.name ?? '—'}</p>
+                      <p className="text-sm font-bold text-gray-800 truncate">{p ? resolveName(p, entryLanguage) : '—'}</p>
                       <div className="flex flex-wrap gap-2 mt-1">
                         <span className="text-xs text-gray-500">
                           {bun > 0 ? `${bun} বান্ডেল` : ''}{lkg > 0 ? ` ${lkg} KG` : ''}{bun === 0 && lkg === 0 ? `${kg} KG` : ''}
@@ -584,7 +587,7 @@ export default function SmartSalesForm() {
           <select value={partyId} onChange={e => { setPartyId(e.target.value); setOrderId('') }} className={selectCls}>
             <option value="">— ক্রেতা নির্বাচন করুন —</option>
             {filteredCustomers.map(c => (
-              <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ''}</option>
+              <option key={c.id} value={c.id}>{resolveOptionLabel(c, entryLanguage)}{c.phone ? ` (${c.phone})` : ''}</option>
             ))}
           </select>
           {!isSalesEntryOnly && partyId && shopBalance !== null && (
@@ -653,7 +656,7 @@ export default function SmartSalesForm() {
                     className={selectCls + ' mb-2'}>
                     <option value="">— পণ্য নির্বাচন করুন —</option>
                     {products.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}{p.size ? ` (${p.size})` : ''}</option>
+                      <option key={p.id} value={p.id}>{resolveOptionLabel(p, entryLanguage)}{p.size ? ` (${p.size})` : ''}</option>
                     ))}
                   </select>
 

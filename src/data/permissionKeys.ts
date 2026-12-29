@@ -305,6 +305,36 @@ export const PERMISSION_MODULES: ModuleDef[] = [
       { key: 'master_data.manage_documents',    labelBn: 'ডকুমেন্ট ব্যবস্থাপনা',        labelEn: 'Manage documents',                 group: 'সম্পাদনা' },
     ],
   },
+
+  // ── Language & Name Management ────────────────────────────────────────────
+  {
+    key: 'lang',
+    labelBn: 'ভাষা ও নাম ব্যবস্থাপনা',
+    icon: '🌐',
+    permissions: [
+      // Name visibility
+      { key: 'lang.view_bn',           labelBn: 'বাংলা নাম দেখা',                    labelEn: 'View Bengali names',              group: 'দেখা' },
+      { key: 'lang.view_en',           labelBn: 'ইংরেজি নাম দেখা',                   labelEn: 'View English names',              group: 'দেখা' },
+      { key: 'lang.view_both',         labelBn: 'উভয় ভাষায় নাম দেখা',               labelEn: 'View bilingual names',            group: 'দেখা' },
+      // Search permissions
+      { key: 'lang.search_bn',         labelBn: 'বাংলা নামে অনুসন্ধান',              labelEn: 'Search by Bengali name',          group: 'দেখা' },
+      { key: 'lang.search_en',         labelBn: 'ইংরেজি নামে অনুসন্ধান',             labelEn: 'Search by English name',          group: 'দেখা' },
+      // Entry language
+      { key: 'lang.entry_bn',          labelBn: 'বাংলায় বিক্রয় এন্ট্রি',            labelEn: 'Bengali sales entry mode',        group: 'এন্ট্রি' },
+      { key: 'lang.entry_en',          labelBn: 'ইংরেজিতে বিক্রয় এন্ট্রি',          labelEn: 'English sales entry mode',        group: 'এন্ট্রি' },
+      { key: 'lang.entry_both',        labelBn: 'উভয় ভাষায় বিক্রয় এন্ট্রি',        labelEn: 'Bilingual sales entry',           group: 'এন্ট্রি' },
+      // Personal control
+      { key: 'lang.self_switch',       labelBn: 'নিজে ভাষা পরিবর্তন করা',            labelEn: 'Self language switching',         group: 'এন্ট্রি' },
+      { key: 'lang.report_lang',       labelBn: 'রিপোর্টের ভাষা নির্বাচন',           labelEn: 'Select report language',          group: 'রিপোর্ট' },
+      // Admin name management
+      { key: 'lang.edit_bn_names',     labelBn: 'বাংলা নাম সম্পাদনা',               labelEn: 'Edit Bengali names',              group: 'সম্পাদনা' },
+      { key: 'lang.edit_en_names',     labelBn: 'ইংরেজি নাম সম্পাদনা',              labelEn: 'Edit English names',              group: 'সম্পাদনা' },
+      { key: 'lang.manage_aliases',    labelBn: 'বিকল্প নাম ব্যবস্থাপনা',            labelEn: 'Manage name aliases',             group: 'সম্পাদনা' },
+      { key: 'lang.review_trans',      labelBn: 'অনুবাদ পরামর্শ অনুমোদন',           labelEn: 'Review translation suggestions',  group: 'অনুমোদন' },
+      { key: 'lang.bulk_update',       labelBn: 'একসঙ্গে নাম আপডেট',                labelEn: 'Bulk update bilingual names',     group: 'সম্পাদনা' },
+      { key: 'lang.manage_user_lang',  labelBn: 'ব্যবহারকারীর ভাষার অনুমতি',         labelEn: 'Manage user language permissions',group: 'সম্পাদনা' },
+    ],
+  },
 ]
 
 // ---------------------------------------------------------------------------
@@ -492,6 +522,48 @@ export const PERMISSION_TEMPLATES: PermissionTemplate[] = [
       'tasks.view',
       'tasks.create',
       'tasks.view_calendar',
+    ],
+  },
+  {
+    name: 'bengali_sales_staff',
+    labelBn: 'বাংলা বিক্রয় স্টাফ',
+    description: 'বাংলায় বিক্রয় এন্ট্রি — রেট ছাড়া',
+    keys: [
+      'dashboard.view',
+      'customers.view','customers.search','customers.view_contact',
+      'sales.view','sales.create','sales.create_quick','sales.create_pending_rate',
+      'tasks.view','tasks.create','tasks.view_calendar',
+      // Language: Bengali entry + search
+      'lang.view_bn','lang.search_bn','lang.entry_bn',
+    ],
+  },
+  {
+    name: 'english_sales_staff',
+    labelBn: 'English Sales Staff',
+    description: 'English-only sales entry — no rates',
+    keys: [
+      'dashboard.view',
+      'customers.view','customers.search','customers.view_contact',
+      'sales.view','sales.create','sales.create_quick','sales.create_pending_rate',
+      'tasks.view','tasks.create','tasks.view_calendar',
+      // Language: English entry + search
+      'lang.view_en','lang.search_en','lang.entry_en',
+    ],
+  },
+  {
+    name: 'bilingual_sales_staff',
+    labelBn: 'দ্বিভাষিক বিক্রয় স্টাফ',
+    description: 'বাংলা ও English উভয়ে এন্ট্রি — রেট ছাড়া',
+    keys: [
+      'dashboard.view',
+      'customers.view','customers.search','customers.view_contact',
+      'sales.view','sales.create','sales.create_quick','sales.create_pending_rate',
+      'tasks.view','tasks.create','tasks.view_calendar',
+      // Language: both
+      'lang.view_bn','lang.view_en','lang.view_both',
+      'lang.search_bn','lang.search_en',
+      'lang.entry_bn','lang.entry_en','lang.entry_both',
+      'lang.self_switch',
     ],
   },
 ]

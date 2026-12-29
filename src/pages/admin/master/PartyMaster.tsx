@@ -6,6 +6,8 @@ import { useAuth } from '../../../contexts/AuthContext'
 interface Party {
   id: string
   name: string
+  name_bn: string | null
+  name_en: string | null
   phone: string | null
   address: string | null
   type: string
@@ -40,7 +42,8 @@ const TYPE_LABELS: Record<string, string> = {
 type FilterTab = 'all' | 'customer'
 
 const BLANK_PARTY: Omit<Party, 'id'> = {
-  name: '', phone: '', address: '', type: 'customer',
+  name: '', name_bn: null, name_en: null,
+  phone: '', address: '', type: 'customer',
   opening_due: 0, credit_limit: 0, status: 'active',
 }
 
@@ -262,11 +265,21 @@ function FormFields({ form, setForm, nameErr, contacts, setContacts, sardars, se
     <div className="space-y-3 mt-3">
       {/* Basic info */}
       <div>
-        <label className="text-xs text-gray-500 font-medium">নাম *</label>
+        <label className="text-xs text-gray-500 font-medium">নাম (বাংলা) *</label>
         <input disabled={disabled}
           className={`w-full border rounded-xl px-3 py-2 text-sm mt-1 ${nameErr ? 'border-red-400' : 'border-gray-200'}`}
-          value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="পার্টির নাম" />
+          value={form.name_bn ?? form.name}
+          onChange={e => setForm({ ...form, name_bn: e.target.value, name: e.target.value })}
+          placeholder="বাংলায় পার্টির নাম" />
         {nameErr && <p className="text-xs text-red-500 mt-1">{nameErr}</p>}
+      </div>
+      <div>
+        <label className="text-xs text-gray-500 font-medium">নাম (English)</label>
+        <input disabled={disabled}
+          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mt-1"
+          value={form.name_en ?? ''}
+          onChange={e => setForm({ ...form, name_en: e.target.value })}
+          placeholder="English party name (optional)" />
       </div>
       <div>
         <label className="text-xs text-gray-500 font-medium">ধরন</label>
@@ -442,8 +455,12 @@ export default function PartyMaster() {
     setNameError('')
     if (!newForm.name.trim()) { setNameError('নাম আবশ্যক'); return }
     setSaving(true)
+    const bnName = newForm.name_bn?.trim() || newForm.name.trim()
     const { data: created, error } = await supabase.from('parties').insert({
-      name: newForm.name.trim(), phone: newForm.phone?.trim() || null,
+      name: newForm.name.trim(),
+      name_bn: bnName || null,
+      name_en: newForm.name_en?.trim() || null,
+      phone: newForm.phone?.trim() || null,
       address: newForm.address?.trim() || null, type: newForm.type,
       opening_due: newForm.opening_due,
       credit_limit: newForm.type === 'customer' ? newForm.credit_limit : 0,
@@ -473,8 +490,12 @@ export default function PartyMaster() {
     setNameError('')
     if (!editForm.name.trim()) { setNameError('নাম আবশ্যক'); return }
     setSaving(true)
+    const bnName = editForm.name_bn?.trim() || editForm.name.trim()
     const { error } = await supabase.from('parties').update({
-      name: editForm.name.trim(), phone: editForm.phone?.trim() || null,
+      name: editForm.name.trim(),
+      name_bn: bnName || null,
+      name_en: editForm.name_en?.trim() || null,
+      phone: editForm.phone?.trim() || null,
       address: editForm.address?.trim() || null, type: editForm.type,
       opening_due: editForm.opening_due,
       credit_limit: editForm.type === 'customer' ? editForm.credit_limit : 0,
@@ -497,7 +518,8 @@ export default function PartyMaster() {
     setShowNew(false); setNameError('')
     setEditId(item.id)
     setEditForm({
-      name: item.name, phone: item.phone ?? '', address: item.address ?? '',
+      name: item.name, name_bn: item.name_bn ?? item.name, name_en: item.name_en ?? '',
+      phone: item.phone ?? '', address: item.address ?? '',
       type: item.type, opening_due: item.opening_due, credit_limit: item.credit_limit,
       status: item.status,
     })

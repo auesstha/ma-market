@@ -10,6 +10,8 @@ export interface Profile {
   role: 'super_admin' | 'admin' | 'staff' | null
   status: 'pending' | 'active' | 'inactive' | 'suspended' | 'archived' | 'deleted'
   is_sales_entry_only: boolean
+  /** Admin-assigned entry language: 'bn' | 'en' | 'both'. NULL = not configured (defaults to 'bn'). */
+  assigned_entry_language: 'bn' | 'en' | 'both' | null
   created_at: string
   updated_at: string
 }
@@ -36,6 +38,12 @@ interface AuthContextValue {
   isSuperAdmin: boolean
   /** True when this staff user has the Sales Entry Only restricted profile active. */
   isSalesEntryOnly: boolean
+  /**
+   * Effective entry language for this user.
+   * Derived from profiles.assigned_entry_language → defaults to 'bn'.
+   * Used to show Bengali or English product/shop names in sales forms.
+   */
+  entryLanguage: 'bn' | 'en' | 'both'
   // Granular grant-based access
   grants: string[]
   hasGrant: (key: string) => boolean
@@ -244,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasAnyPermission,
         isSuperAdmin: profile?.role === 'super_admin',
         isSalesEntryOnly: profile?.role === 'staff' && profile?.is_sales_entry_only === true,
+        entryLanguage: (profile?.assigned_entry_language ?? 'bn') as 'bn' | 'en' | 'both',
         grants,
         hasGrant,
         previewingAs,
