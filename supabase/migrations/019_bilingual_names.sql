@@ -8,6 +8,10 @@
 -- Idempotent: safe to re-run.
 -- =============================================================================
 
+-- ── 0. Trigram extension (must be first — indexes below depend on it) ────────
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 -- ── 1. Bilingual name columns on parties ─────────────────────────────────────
 
 ALTER TABLE parties
@@ -43,10 +47,6 @@ CREATE INDEX IF NOT EXISTS idx_products_name_en ON products USING gin(name_en gi
 ALTER TABLE profiles
     ADD COLUMN IF NOT EXISTS assigned_entry_language text
         CHECK (assigned_entry_language IN ('bn','en','both'));
-
--- ── 4. Trigram extension (safe if already enabled) ───────────────────────────
-
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- ── 5. Helper: normalize Bengali digits to ASCII for numeric comparison ───────
 
