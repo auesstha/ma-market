@@ -681,30 +681,52 @@ export default function SmartSalesForm() {
                   )}
 
                   {/* Bundle + KG inputs */}
-                  <div className="grid grid-cols-2 gap-2 mb-2">
-                    <div>
-                      <label className="block text-xs text-gray-400 mb-1 flex items-center gap-1">
-                        বান্ডেল (×{bkg} KG)
-                        {mandatoryKg !== null && (
-                          <span className="text-[10px] text-green-600 font-bold bg-green-50 px-1.5 py-0.5 rounded">
-                            {bundleLabel(bkg as 25 | 50)}
-                          </span>
-                        )}
+                  {isSalesEntryOnly ? (
+                    /* Staff: single bundle-count input + read-only KG display */
+                    <div className="mb-2">
+                      <label className="block text-xs text-gray-400 mb-1">
+                        বান্ডেল সংখ্যা
+                        {' '}<span className="text-green-600 font-bold">({bundleLabel(bkg as 25 | 50)})</span>
                       </label>
-                      <input type="number" inputMode="decimal" placeholder="0"
-                        value={line.bundles}
-                        onChange={e => handleBundleChange(line.uid, e.target.value, line.productId)}
-                        className={inputCls} />
+                      <div className="flex items-center gap-2">
+                        <input type="number" inputMode="numeric" placeholder="0"
+                          value={line.bundles}
+                          onChange={e => handleBundleChange(line.uid, e.target.value, line.productId)}
+                          className={inputCls + ' flex-1 text-lg font-bold'} />
+                        {kg > 0 && (
+                          <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2.5 text-sm font-bold text-green-700 whitespace-nowrap">
+                            {kg.toLocaleString()} KG
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-xs text-gray-400 mb-1">KG</label>
-                      <input type="number" inputMode="decimal" placeholder="0"
-                        value={line.kg}
-                        onChange={e => handleKgChange(line.uid, e.target.value, line.productId)}
-                        className={inputCls}
-                        readOnly={mandatoryKg !== null} />
+                  ) : (
+                    /* Normal: two-column bundle + KG */
+                    <div className="grid grid-cols-2 gap-2 mb-2">
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1 flex items-center gap-1">
+                          বান্ডেল (×{bkg} KG)
+                          {mandatoryKg !== null && (
+                            <span className="text-[10px] text-green-600 font-bold bg-green-50 px-1.5 py-0.5 rounded">
+                              {bundleLabel(bkg as 25 | 50)}
+                            </span>
+                          )}
+                        </label>
+                        <input type="number" inputMode="decimal" placeholder="0"
+                          value={line.bundles}
+                          onChange={e => handleBundleChange(line.uid, e.target.value, line.productId)}
+                          className={inputCls} />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1">KG</label>
+                        <input type="number" inputMode="decimal" placeholder="0"
+                          value={line.kg}
+                          onChange={e => handleKgChange(line.uid, e.target.value, line.productId)}
+                          className={inputCls}
+                          readOnly={mandatoryKg !== null} />
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Rate + discount — hidden for sales-entry-only staff */}
                   {!isSalesEntryOnly && (
