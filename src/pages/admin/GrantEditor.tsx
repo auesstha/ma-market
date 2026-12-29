@@ -327,46 +327,27 @@ export default function GrantEditor({
     )
   }
 
-  function SalesEntryOnlyBanner() {
-    if (!isSalesEntryOnly) return null
+  function ProfileSettings() {
     return (
-      <div className="mx-4 my-2 bg-orange-50 border border-orange-300 rounded-xl px-3 py-2.5 flex-shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold text-orange-800">🔒 শুধু বিক্রয় এন্ট্রি প্রোফাইল সক্রিয়</p>
-            <p className="text-[11px] text-orange-600 mt-0.5">আর্থিক পারমিশনগুলো লক করা আছে এবং দেওয়া যাবে না।</p>
+      <div className="mx-4 my-2 border border-gray-200 rounded-2xl overflow-hidden flex-shrink-0">
+        {/* Sales Entry Only row */}
+        <div className={`flex items-center gap-3 px-3 py-2.5 ${isSalesEntryOnly ? 'bg-orange-50' : 'bg-gray-50'}`}>
+          <span className="text-base flex-shrink-0">🔒</span>
+          <div className="flex-1 min-w-0">
+            <p className={`text-xs font-semibold leading-tight ${isSalesEntryOnly ? 'text-orange-800' : 'text-gray-700'}`}>
+              শুধু বিক্রয় এন্ট্রি — রেট ছাড়া
+            </p>
+            <p className={`text-[10px] leading-tight ${isSalesEntryOnly ? 'text-orange-600' : 'text-gray-400'}`}>
+              {isSalesEntryOnly ? 'আর্থিক পারমিশন লক আছে' : 'চালু করলে আর্থিক পারমিশন লক হবে'}
+            </p>
           </div>
-          <button
-            onClick={() => setIsSalesEntryOnly(false)}
-            className="text-[10px] font-bold text-red-600 border border-red-300 bg-white rounded-lg px-2 py-1 flex-shrink-0 active:bg-red-50"
-          >
-            প্রোফাইল সরান
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  function TemplateBar() {
-    return (
-      <div className="px-4 py-2 border-b border-gray-100 flex-shrink-0 bg-white">
-        {/* Sales Entry Only toggle */}
-        <div className="flex items-center justify-between mb-2 py-1 px-2 bg-orange-50 rounded-xl border border-orange-200">
-          <div className="flex items-center gap-2">
-            <span className="text-sm">🔒</span>
-            <div>
-              <p className="text-xs font-bold text-orange-800">শুধু বিক্রয় এন্ট্রি — রেট ছাড়া</p>
-              <p className="text-[10px] text-orange-600">আর্থিক পারমিশন লক হবে</p>
-            </div>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
+          <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
             <input
               type="checkbox"
               checked={isSalesEntryOnly}
               onChange={e => {
                 setIsSalesEntryOnly(e.target.checked)
                 if (e.target.checked) {
-                  // Auto-remove all locked keys when enabling
                   setSelectedKeys(prev => {
                     const next = new Set(prev)
                     SALES_ENTRY_ONLY_LOCKED_KEYS.forEach(k => next.delete(k))
@@ -380,26 +361,33 @@ export default function GrantEditor({
           </label>
         </div>
 
-        {/* Entry language assignment */}
-        <div className="flex items-center justify-between mb-2 py-1 px-2 bg-blue-50 rounded-xl border border-blue-200">
-          <div className="flex items-center gap-2">
-            <span className="text-sm">🌐</span>
-            <div>
-              <p className="text-xs font-bold text-blue-800">এন্ট্রি ভাষা</p>
-              <p className="text-[10px] text-blue-600">বিক্রয় ফর্মে নাম প্রদর্শনের ভাষা</p>
-            </div>
+        {/* Divider */}
+        <div className="border-t border-gray-200" />
+
+        {/* Entry language row */}
+        <div className="flex items-center gap-3 px-3 py-2.5 bg-white">
+          <span className="text-base flex-shrink-0">🌐</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-gray-700 leading-tight">এন্ট্রি ভাষা</p>
+            <p className="text-[10px] text-gray-400 leading-tight">বিক্রয় ফর্মে নাম প্রদর্শনের ভাষা</p>
           </div>
           <select
             value={entryLanguage}
             onChange={e => setEntryLanguage(e.target.value as EntryLang)}
-            className="border border-blue-200 bg-white rounded-lg px-2 py-1 text-xs font-semibold text-blue-800 focus:outline-none focus:border-blue-400"
+            className="border border-gray-200 bg-gray-50 rounded-lg px-2 py-1 text-xs font-semibold text-gray-700 focus:outline-none focus:border-blue-400 focus:bg-white flex-shrink-0"
           >
             <option value="bn">বাংলা</option>
             <option value="en">English</option>
             <option value="both">বাংলা + English</option>
           </select>
         </div>
+      </div>
+    )
+  }
 
+  function TemplateBar() {
+    return (
+      <div className="px-4 pb-2 border-b border-gray-100 flex-shrink-0 bg-white">
         <div className="flex gap-2 overflow-x-auto pb-1 items-center">
           <span className="text-[11px] text-gray-400 flex-shrink-0">টেমপ্লেট:</span>
           {PERMISSION_TEMPLATES.map(t => (
@@ -680,8 +668,8 @@ export default function GrantEditor({
         {/* Role + stats */}
         <RoleSelector />
 
-        {/* Sales Entry Only banner */}
-        <SalesEntryOnlyBanner />
+        {/* Profile settings: Sales Entry Only + Entry Language */}
+        <ProfileSettings />
 
         {/* Search + filter */}
         <SearchBar />
