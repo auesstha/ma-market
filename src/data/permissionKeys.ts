@@ -472,4 +472,48 @@ export const PERMISSION_TEMPLATES: PermissionTemplate[] = [
       'tasks.view','tasks.view_calendar',
     ],
   },
+  {
+    name: 'sales_entry_only',
+    labelBn: 'শুধু বিক্রয় এন্ট্রি — রেট ছাড়া',
+    description: 'শুধু ডেলিভারি রেকর্ড — কোনো আর্থিক তথ্য নেই',
+    keys: [
+      // Operational dashboard only — no financial widgets
+      'dashboard.view',
+      // Shop search/selection — operational info only (no balance/ledger)
+      'customers.view',
+      'customers.search',
+      'customers.view_contact',
+      // Sales: rate-free only; no view_rate, no override_rate, no discount, no direct_post
+      'sales.view',
+      'sales.create',
+      'sales.create_quick',
+      'sales.create_pending_rate',
+      // Tasks for own work
+      'tasks.view',
+      'tasks.create',
+      'tasks.view_calendar',
+    ],
+  },
+]
+
+// Financial permission keys that must be LOCKED for Sales Entry Only staff.
+// This list mirrors the database-level guard in migration 017.
+export const SALES_ENTRY_ONLY_LOCKED_KEYS: string[] = [
+  'sales.view_rate', 'sales.override_rate', 'sales.set_discount', 'sales.view_discount',
+  'sales.direct_post', 'sales.finalize_rate',
+  'collections.view', 'collections.create_cash', 'collections.create_advance',
+  'collections.create_partial', 'collections.allocate_payment',
+  'collections.direct_post',
+  'cheques.view', 'cheques.receive', 'cheques.view_details', 'cheques.direct_post',
+  'cashbook.view', 'cashbook.create', 'cashbook.edit',
+  'cashbook.view_balance', 'cashbook.view_rate',
+  'cashbook.print_voucher', 'cashbook.export',
+  'customers.view_outstanding', 'customers.view_advances',
+  'customers.set_credit_limit', 'customers.set_opening_balance',
+  'customers.view_ledger',
+  'reports.daily_statement', 'reports.sales_report', 'reports.collection_report',
+  'reports.outstanding_report', 'reports.cheque_report',
+  'reports.party_ledger', 'reports.cashbook_report',
+  'reports.export_pdf', 'reports.export_excel',
+  'master_data.manage_rates',
 ]

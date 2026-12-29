@@ -167,12 +167,36 @@ const TABS = [
   { path: '/tasks',           label: 'কাজ',       Icon: IconTask },
 ]
 
+// Restricted navigation for Sales Entry Only staff
+const STAFF_ONLY_DRAWER_SECTIONS: NavSection[] = [
+  {
+    header: 'ড্যাশবোর্ড',
+    links: [
+      { label: 'আমার ড্যাশবোর্ড', path: '/dashboard', icon: '🏠' },
+    ],
+  },
+  {
+    header: 'বিক্রয়',
+    links: [
+      { label: 'নতুন বিক্রয় এন্ট্রি', path: '/entry/sales',      icon: '🛒' },
+      { label: 'দ্রুত বিক্রয়',         path: '/entry/quick-sale', icon: '⚡' },
+      { label: 'আমার বিক্রয় এন্ট্রি',  path: '/my-sales',         icon: '📋' },
+    ],
+  },
+  {
+    header: 'অন্যান্য',
+    links: [
+      { label: 'আমার কাজ', path: '/tasks', icon: '✅' },
+    ],
+  },
+]
+
 interface Props { children: ReactNode }
 
 export default function MobileLayout({ children }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { profile, signOut, hasAnyPermission } = useAuth()
+  const { profile, signOut, hasAnyPermission, isSalesEntryOnly } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -237,7 +261,15 @@ export default function MobileLayout({ children }: Props) {
         {/* Bottom nav */}
         <nav className={`fixed bottom-0 left-0 right-0 w-full z-50 nav-safe shadow-[0_-1px_12px_rgba(0,0,0,0.08)] border-t ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="flex h-[58px]">
-            {TABS.filter(tab => tabVisible(tab.path)).map(tab => {
+            {(isSalesEntryOnly
+              ? [
+                  { path: '/entry/sales',  label: 'বিক্রয়',    Icon: IconPlus },
+                  { path: '/my-sales',     label: 'আমার',      Icon: IconBook },
+                  { path: '/dashboard',    label: 'হোম',       Icon: IconHome },
+                  { path: '/tasks',        label: 'কাজ',       Icon: IconTask },
+                ]
+              : TABS.filter(tab => tabVisible(tab.path))
+            ).map(tab => {
               const active = isActive(tab.path)
               const isCenter = tab.path === '/dashboard'
 
@@ -348,8 +380,8 @@ export default function MobileLayout({ children }: Props) {
 
               {/* Nav links — scrollable */}
               <nav className="flex-1 overflow-y-auto py-2 px-2">
-                {DRAWER_SECTIONS.map(section => {
-                  const visibleLinks = section.links.filter(linkVisible)
+                {(isSalesEntryOnly ? STAFF_ONLY_DRAWER_SECTIONS : DRAWER_SECTIONS).map(section => {
+                  const visibleLinks = isSalesEntryOnly ? section.links : section.links.filter(linkVisible)
                   if (visibleLinks.length === 0) return null
                   return (
                     <div key={section.header}>
@@ -389,7 +421,13 @@ export default function MobileLayout({ children }: Props) {
                     <p className="text-white text-xs font-semibold truncate">{displayName}</p>
                     <p className="text-green-400 text-[10px] truncate">{profile?.email}</p>
                     <p className="text-green-500 text-[10px] mt-0.5 capitalize">
-                      {profile?.role === 'admin' ? 'অ্যাডমিন' : profile?.role === 'staff' ? 'স্টাফ' : 'ব্যবহারকারী'}
+                      {profile?.role === 'admin'
+                        ? 'অ্যাডমিন'
+                        : isSalesEntryOnly
+                          ? 'শুধু বিক্রয় এন্ট্রি'
+                          : profile?.role === 'staff'
+                            ? 'স্টাফ'
+                            : 'ব্যবহারকারী'}
                     </p>
                   </div>
                 </div>

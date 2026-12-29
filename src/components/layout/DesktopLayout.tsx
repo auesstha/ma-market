@@ -25,6 +25,30 @@ interface NavSection {
   links: NavLink[]
 }
 
+const STAFF_ONLY_NAV_SECTIONS: NavSection[] = [
+  {
+    header: 'ড্যাশবোর্ড',
+    links: [
+      { label: 'ড্যাশবোর্ড', path: '/dashboard', icon: '🏠' },
+    ],
+  },
+  {
+    header: 'বিক্রয়',
+    links: [
+      { label: 'নতুন বিক্রয়',    path: '/entry/sales',   icon: '🛒' },
+      { label: 'কুইক বিক্রয়',    path: '/entry/quick-sale', icon: '⚡' },
+      { label: 'আমার এন্ট্রি',   path: '/my-sales',      icon: '📋' },
+    ],
+  },
+  {
+    header: 'কাজ',
+    links: [
+      { label: 'আমার কাজ',    path: '/tasks',          icon: '✅' },
+      { label: 'ক্যালেন্ডার', path: '/tasks/calendar', icon: '📅' },
+    ],
+  },
+]
+
 const NAV_SECTIONS: NavSection[] = [
   {
     header: 'ড্যাশবোর্ড',
@@ -90,7 +114,7 @@ interface Props { children: ReactNode }
 export default function DesktopLayout({ children }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { profile, signOut, hasAnyPermission, isSuperAdmin } = useAuth()
+  const { profile, signOut, hasAnyPermission, isSuperAdmin, isSalesEntryOnly } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const [collapsed, setCollapsed] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -115,7 +139,15 @@ export default function DesktopLayout({ children }: Props) {
     navigate('/login', { replace: true })
   }
 
-  const roleLabel = isSuperAdmin ? 'সুপার অ্যাডমিন' : profile?.role === 'admin' ? 'অ্যাডমিন' : 'স্টাফ'
+  const roleLabel = isSuperAdmin
+    ? 'সুপার অ্যাডমিন'
+    : profile?.role === 'admin'
+    ? 'অ্যাডমিন'
+    : isSalesEntryOnly
+    ? 'শুধু বিক্রয় এন্ট্রি'
+    : 'স্টাফ'
+
+  const activeSections = isSalesEntryOnly ? STAFF_ONLY_NAV_SECTIONS : NAV_SECTIONS
 
   return (
     <div className={`flex h-screen w-full overflow-hidden ${isDark ? 'bg-gray-900' : 'bg-gray-100'}`}>
@@ -155,8 +187,10 @@ export default function DesktopLayout({ children }: Props) {
 
         {/* Nav links — scrollable */}
         <nav className="sidebar-nav flex-1 overflow-y-auto py-2 px-1.5">
-          {NAV_SECTIONS.map(section => {
-            const visibleLinks = section.links.filter(linkVisible)
+          {activeSections.map(section => {
+            const visibleLinks = isSalesEntryOnly
+              ? section.links
+              : section.links.filter(linkVisible)
             if (visibleLinks.length === 0) return null
             return (
               <div key={section.header}>
@@ -244,7 +278,7 @@ export default function DesktopLayout({ children }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-white text-[11px] font-semibold truncate">{displayName}</p>
-                <p className="text-green-400 text-[10px] truncate">{roleLabel}</p>
+                <p className={`text-[10px] truncate ${isSalesEntryOnly ? 'text-orange-400 font-bold' : 'text-green-400'}`}>{roleLabel}</p>
               </div>
               <button
                 onClick={() => navigate('/admin/version')}

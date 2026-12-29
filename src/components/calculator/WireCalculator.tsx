@@ -83,13 +83,15 @@ function uid() {
 interface WireCalculatorProps {
   onApplyRate?: (perKgRate: number, basisKg: BasisKg, rateMode: RateMode, hantarRate: number) => void
   compact?: boolean
+  /** When provided (from product size), locks the basis KG and hides the selector */
+  lockedBasisKg?: BasisKg | null
 }
 
-export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
+export default function WireCalculator({ onApplyRate, lockedBasisKg }: WireCalculatorProps) {
   const prefs = loadPrefs()
 
   // ── Core state ─────────────────────────────────────────────────────────────
-  const [basisKg,  setBasisKg]  = useState<BasisKg>(prefs.basisKg)
+  const [basisKg,  setBasisKg]  = useState<BasisKg>(lockedBasisKg ?? prefs.basisKg)
   const [rateMode, setRateMode] = useState<RateMode>(prefs.rateMode)
   const [rateInput, setRateInput] = useState('')
 
@@ -120,8 +122,15 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
   const [showDetail, setShowDetail] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
 
-  // Save prefs when changed
-  useEffect(() => { savePrefs(basisKg, rateMode) }, [basisKg, rateMode])
+  // Save prefs when changed (only when not locked)
+  useEffect(() => {
+    if (lockedBasisKg == null) savePrefs(basisKg, rateMode)
+  }, [basisKg, rateMode, lockedBasisKg])
+
+  // Sync basisKg when lockedBasisKg changes (product switched in parent)
+  useEffect(() => {
+    if (lockedBasisKg != null) setBasisKg(lockedBasisKg)
+  }, [lockedBasisKg])
 
   // ── Calculations ───────────────────────────────────────────────────────────
 
@@ -315,21 +324,31 @@ export default function WireCalculator({ onApplyRate }: WireCalculatorProps) {
           <span className="text-green-200 text-xs">হন্তরের হিসাব</span>
         </div>
 
-        <div className="flex gap-2">
-          {([50, 25] as BasisKg[]).map(b => (
-            <button
-              key={b}
-              onClick={() => switchBasis(b)}
-              className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
-                basisKg === b
-                  ? 'bg-white text-green-700 shadow-md'
-                  : 'bg-green-700 text-green-100 border border-green-500'
-              }`}
-            >
-              {b === 50 ? '৫০ KG হন্তর' : '২৫ KG হন্তর'}
-            </button>
-          ))}
-        </div>
+        {lockedBasisKg != null ? (
+          /* Locked basis — show fixed indicator, no selector */
+          <div className="flex items-center gap-2 bg-green-700 rounded-xl px-4 py-2.5">
+            <span className="text-white font-bold text-sm flex-1">
+              {lockedBasisKg === 50 ? '৫০ KG হন্তর' : '২৫ KG হন্তর'}
+            </span>
+            <span className="text-green-300 text-xs">🔒 নির্ধারিত</span>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            {([50, 25] as BasisKg[]).map(b => (
+              <button
+                key={b}
+                onClick={() => switchBasis(b)}
+                className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                  basisKg === b
+                    ? 'bg-white text-green-700 shadow-md'
+                    : 'bg-green-700 text-green-100 border border-green-500'
+                }`}
+              >
+                {b === 50 ? '৫০ KG হন্তর' : '২৫ KG হন্তর'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="p-4 space-y-4">

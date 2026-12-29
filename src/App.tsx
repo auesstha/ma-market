@@ -65,6 +65,32 @@ import CalculatorPage from './pages/calculator/CalculatorPage'
 import AccountingDoctor from './pages/doctor/AccountingDoctor'
 import InactiveCustomersPage from './pages/customers/InactiveCustomersPage'
 import SystemHealthCenter from './pages/admin/SystemHealthCenter'
+import StaffDashboard from './pages/staff/StaffDashboard'
+import MyStaffSalesList from './pages/staff/MyStaffSalesList'
+
+/** Routes to the correct dashboard based on staff restriction. */
+function DashboardRouter() {
+  const { isSalesEntryOnly } = useAuth()
+  if (isSalesEntryOnly) return <StaffDashboard />
+  return <Dashboard />
+}
+
+/**
+ * Smart sales form route:
+ * - Sales-entry-only staff: allowed directly (server RLS guards the form).
+ * - Normal users: requires cashbook+customers module permission.
+ */
+function SmartSalesEntryRoute() {
+  const { isSalesEntryOnly } = useAuth()
+  if (isSalesEntryOnly) return <SmartSalesForm />
+  return <ModuleRoute modules={['cashbook','customers']}><SmartSalesForm /></ModuleRoute>
+}
+
+function QuickSaleEntryRoute() {
+  const { isSalesEntryOnly } = useAuth()
+  if (isSalesEntryOnly) return <QuickSaleForm />
+  return <ModuleRoute modules={['cashbook','customers']}><QuickSaleForm /></ModuleRoute>
+}
 
 // Must be inside AuthProvider to call useAuth
 function RootRedirect() {
@@ -99,12 +125,13 @@ export default function App() {
           <Route path="/pending"  element={<Pending />} />
 
           {/* App */}
-          <Route path="/dashboard"      element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/dashboard"      element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />
           <Route path="/entry" element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><EntrySelector /></ModuleRoute></ProtectedRoute>} />
           <Route path="/entry/cashbook"     element={<ProtectedRoute><ModuleRoute modules="cashbook"><CashbookForm /></ModuleRoute></ProtectedRoute>} />
           <Route path="/entry/sale-multi"   element={<Navigate to="/entry/sales" replace />} />
-          <Route path="/entry/sales"        element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><SmartSalesForm /></ModuleRoute></ProtectedRoute>} />
-          <Route path="/entry/quick-sale"   element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><QuickSaleForm /></ModuleRoute></ProtectedRoute>} />
+          <Route path="/entry/sales"        element={<ProtectedRoute><SmartSalesEntryRoute /></ProtectedRoute>} />
+          <Route path="/entry/quick-sale"   element={<ProtectedRoute><QuickSaleEntryRoute /></ProtectedRoute>} />
+          <Route path="/my-sales"           element={<ProtectedRoute><MyStaffSalesList /></ProtectedRoute>} />
           <Route path="/entry/sales-return" element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><SalesReturnForm /></ModuleRoute></ProtectedRoute>} />
           <Route path="/returns"            element={<ProtectedRoute><ModuleRoute modules={['cashbook','customers']}><ReturnsList /></ModuleRoute></ProtectedRoute>} />
           <Route path="/ledger/cashbook"        element={<ProtectedRoute><ModuleRoute modules="cashbook"><CashbookList /></ModuleRoute></ProtectedRoute>} />

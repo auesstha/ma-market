@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../../supabase'
-import { PERMISSION_MODULES, PERMISSION_TEMPLATES } from '../../data/permissionKeys'
+import { PERMISSION_MODULES, PERMISSION_TEMPLATES, SALES_ENTRY_ONLY_LOCKED_KEYS } from '../../data/permissionKeys'
 import { MODULES, emptyPermissions } from './types'
 import type { ProfileWithPerms, PermissionsMap } from './types'
 
@@ -13,7 +13,7 @@ interface Props {
   onError: (msg: string) => void
 }
 
-type ConfirmTemplate = { labelBn: string; keys: string[] } | null
+type ConfirmTemplate = { labelBn: string; keys: string[]; templateName?: string } | null
 type FilterMode = 'all' | 'granted' | 'denied' | 'modified'
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -62,6 +62,15 @@ export default function GrantEditor({
   const [confirmTemplate, setConfirmTemplate] = useState<ConfirmTemplate>(null)
   const [isWide, setIsWide] = useState(window.innerWidth >= 1024)
   const originalRole = useRef<'admin' | 'staff'>(user.role === 'admin' ? 'admin' : 'staff')
+
+  // Sales Entry Only flag
+  const [isSalesEntryOnly, setIsSalesEntryOnly] = useState<boolean>(
+    (user as ProfileWithPerms & { is_sales_entry_only?: boolean }).is_sales_entry_only === true
+  )
+  const [originalSalesEntryOnly] = useState<boolean>(
+    (user as ProfileWithPerms & { is_sales_entry_only?: boolean }).is_sales_entry_only === true
+  )
+  const [, setSavingFlag] = useState(false)
 
   // Lock body scroll
   useEffect(() => {
@@ -114,6 +123,8 @@ export default function GrantEditor({
   }, [user])
 
   const toggleKey = useCallback((key: string) => {
+    // Locked keys cannot be toggled for Sales Entry Only staff
+    if (isSalesEntryOnly && SALES_ENTRY_ONLY_LOCKED_KEYS.includes(key)) return
     setSaveStatus('idle')
     setSaveError(null)
     setSelectedKeys(prev => {
@@ -122,12 +133,16 @@ export default function GrantEditor({
       else next.add(key)
       return next
     })
-  }, [])
+  }, [isSalesEntryOnly])
 
   function selectAll() {
     setSaveStatus('idle')
     setSaveError(null)
-    setSelectedKeys(new Set(PERMISSION_MODULES.flatMap(m => m.permissions.map(p => p.key))))
+    const allKeys = PERMISSION_MODULES.flatMap(m => m.permissions.map(p => p.key))
+    const allowed = isSalesEntryOnly
+      ? allKeys.filter(k => !SALES_ENTRY_ONLY_LOCKED_KEYS.includes(k))
+      : allKeys
+    setSelectedKeys(new Set(allowed))
   }
   function clearAll() {
     setSaveStatus('idle')
@@ -144,10 +159,22 @@ export default function GrantEditor({
     })
   }
 
-  function applyTemplate(keys: string[]) {
+  function applyTemplate(keys: string[], templateName?: string) {
     setSaveStatus('idle')
     setSaveError(null)
-    setSelectedKeys(new Set(keys))
+    // If applying the sales_entry_only template, also enable the flag
+    if (templateName === 'sales_entry_only') {
+      setIsSalesEntryOnly(true)
+      // Apply only the operational keys — strip any locked financial keys
+      const safeKeys = keys.filter(k => !SALES_ENTRY_ONLY_LOCKED_KEYS.includes(k))
+      setSelectedKeys(new Set(safeKeys))
+    } else if (isSalesEntryOnly) {
+      // User is sales_entry_only but applying a different template — still strip locked keys
+      const safeKeys = keys.filter(k => !SALES_ENTRY_ONLY_LOCKED_KEYS.includes(k))
+      setSelectedKeys(new Set(safeKeys))
+    } else {
+      setSelectedKeys(new Set(keys))
+    }
     setConfirmTemplate(null)
   }
 
@@ -194,14 +221,25 @@ export default function GrantEditor({
       })
       if (rpcErr) throw new Error('ভূমিকা/অনুমতি আপডেট ব্যর্থ: ' + rpcErr.message)
 
-      // 2. Atomically replace granular grants via SECURITY DEFINER RPC
+      // 2. Update is_sales_entry_only flag if changed (super_admin only action)
+      if (isSalesEntryOnly !== originalSalesEntryOnly) {
+        setSavingFlag(true)
+        const { error: flagErr } = await supabase
+          .from('profiles')
+          .update({ is_sales_entry_only: isSalesEntryOnly })
+          .eq('id', user.id)
+        setSavingFlag(false)
+        if (flagErr) throw new Error('প্রতিবন্ধী প্রোফাইল আপডেট ব্যর্থ: ' + flagErr.message)
+      }
+
+      // 3. Atomically replace granular grants via SECURITY DEFINER RPC
       const { error: grantsErr } = await supabase.rpc('set_user_grants', {
         p_user_id: user.id,
         p_keys: keysArray,
       })
       if (grantsErr) throw new Error('গ্র্যান্ট সংরক্ষণ ব্যর্থ: ' + grantsErr.message)
 
-      // 3. Read-back verification via SECURITY DEFINER RPC (avoids RLS block on permission_grants)
+      // 4. Read-back verification via SECURITY DEFINER RPC (avoids RLS block on permission_grants)
       const { data: savedGrants, error: readErr } = await supabase
         .rpc('get_grants_for_user', { p_user_id: user.id })
       if (readErr) throw new Error('যাচাইকরণ পড়তে ব্যর্থ: ' + readErr.message)
@@ -211,7 +249,7 @@ export default function GrantEditor({
         throw new Error(`যাচাইকরণ ব্যর্থ: DB-তে ${savedSet.size}টি, প্রত্যাশিত ${keysArray.length}টি`)
       }
 
-      // 4. Commit local state so hasChanges resets
+      // 5. Commit local state so hasChanges resets
       const committed = new Set<string>(keysArray)
       setOriginalKeys(committed)
       originalRole.current = role
@@ -279,19 +317,73 @@ export default function GrantEditor({
     )
   }
 
+  function SalesEntryOnlyBanner() {
+    if (!isSalesEntryOnly) return null
+    return (
+      <div className="mx-4 my-2 bg-orange-50 border border-orange-300 rounded-xl px-3 py-2.5 flex-shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-orange-800">🔒 শুধু বিক্রয় এন্ট্রি প্রোফাইল সক্রিয়</p>
+            <p className="text-[11px] text-orange-600 mt-0.5">আর্থিক পারমিশনগুলো লক করা আছে এবং দেওয়া যাবে না।</p>
+          </div>
+          <button
+            onClick={() => setIsSalesEntryOnly(false)}
+            className="text-[10px] font-bold text-red-600 border border-red-300 bg-white rounded-lg px-2 py-1 flex-shrink-0 active:bg-red-50"
+          >
+            প্রোফাইল সরান
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   function TemplateBar() {
     return (
       <div className="px-4 py-2 border-b border-gray-100 flex-shrink-0 bg-white">
+        {/* Sales Entry Only toggle */}
+        <div className="flex items-center justify-between mb-2 py-1 px-2 bg-orange-50 rounded-xl border border-orange-200">
+          <div className="flex items-center gap-2">
+            <span className="text-sm">🔒</span>
+            <div>
+              <p className="text-xs font-bold text-orange-800">শুধু বিক্রয় এন্ট্রি — রেট ছাড়া</p>
+              <p className="text-[10px] text-orange-600">আর্থিক পারমিশন লক হবে</p>
+            </div>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isSalesEntryOnly}
+              onChange={e => {
+                setIsSalesEntryOnly(e.target.checked)
+                if (e.target.checked) {
+                  // Auto-remove all locked keys when enabling
+                  setSelectedKeys(prev => {
+                    const next = new Set(prev)
+                    SALES_ENTRY_ONLY_LOCKED_KEYS.forEach(k => next.delete(k))
+                    return next
+                  })
+                }
+              }}
+              className="sr-only peer"
+            />
+            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-orange-500"></div>
+          </label>
+        </div>
+
         <div className="flex gap-2 overflow-x-auto pb-1 items-center">
           <span className="text-[11px] text-gray-400 flex-shrink-0">টেমপ্লেট:</span>
           {PERMISSION_TEMPLATES.map(t => (
             <button
               key={t.name}
-              onClick={() => setConfirmTemplate({ labelBn: t.labelBn, keys: t.keys })}
+              onClick={() => setConfirmTemplate({ labelBn: t.labelBn, keys: t.keys, templateName: t.name })}
               title={t.description}
-              className="flex-shrink-0 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full px-3 py-1 active:bg-indigo-100 hover:bg-indigo-100"
+              className={`flex-shrink-0 text-xs font-semibold border rounded-full px-3 py-1 transition-colors ${
+                t.name === 'sales_entry_only'
+                  ? 'bg-orange-50 text-orange-700 border-orange-300 active:bg-orange-100'
+                  : 'bg-indigo-50 text-indigo-700 border-indigo-200 active:bg-indigo-100 hover:bg-indigo-100'
+              }`}
             >
-              {t.labelBn}
+              {t.name === 'sales_entry_only' ? '🔒 ' : ''}{t.labelBn}
             </button>
           ))}
           <div className="ml-auto flex gap-1.5 flex-shrink-0">
@@ -346,30 +438,37 @@ export default function GrantEditor({
               {perms.map(p => {
                 const isGranted  = selectedKeys.has(p.key)
                 const isModified = isGranted !== originalKeys.has(p.key)
+                const isLocked   = isSalesEntryOnly && SALES_ENTRY_ONLY_LOCKED_KEYS.includes(p.key)
                 return (
                   <label
                     key={p.key}
-                    className={`flex items-center gap-3 py-2.5 px-3 rounded-xl border cursor-pointer transition-colors ${
-                      isGranted
-                        ? 'bg-blue-50 border-blue-200'
-                        : 'bg-white border-gray-100 hover:border-gray-200'
+                    className={`flex items-center gap-3 py-2.5 px-3 rounded-xl border transition-colors ${
+                      isLocked
+                        ? 'bg-gray-50 border-gray-200 opacity-60 cursor-not-allowed'
+                        : isGranted
+                          ? 'bg-blue-50 border-blue-200 cursor-pointer'
+                          : 'bg-white border-gray-100 hover:border-gray-200 cursor-pointer'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isGranted}
+                      disabled={isLocked}
                       onChange={() => toggleKey(p.key)}
-                      className="w-4 h-4 accent-blue-700 cursor-pointer flex-shrink-0"
+                      className="w-4 h-4 accent-blue-700 cursor-pointer flex-shrink-0 disabled:cursor-not-allowed"
                     />
                     <span className="text-sm text-gray-700 flex-1">{p.labelBn}</span>
-                    {isModified && (
+                    {isLocked && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600">🔒 লক</span>
+                    )}
+                    {!isLocked && isModified && (
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                         isGranted ? 'text-green-700 bg-green-100' : 'text-red-600 bg-red-50'
                       }`}>
                         {isGranted ? '+' : '−'}
                       </span>
                     )}
-                    {isGranted && !isModified && (
+                    {!isLocked && isGranted && !isModified && (
                       <span className="ml-auto text-[10px] text-blue-600 font-semibold">✓</span>
                     )}
                   </label>
@@ -551,6 +650,9 @@ export default function GrantEditor({
         {/* Role + stats */}
         <RoleSelector />
 
+        {/* Sales Entry Only banner */}
+        <SalesEntryOnlyBanner />
+
         {/* Search + filter */}
         <SearchBar />
 
@@ -630,7 +732,7 @@ export default function GrantEditor({
                 className="flex-1 h-10 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-600">
                 বাতিল
               </button>
-              <button onClick={() => applyTemplate(confirmTemplate.keys)}
+              <button onClick={() => applyTemplate(confirmTemplate.keys, confirmTemplate.templateName)}
                 className="flex-1 h-10 bg-blue-700 text-white rounded-xl text-sm font-semibold">
                 প্রয়োগ করুন
               </button>

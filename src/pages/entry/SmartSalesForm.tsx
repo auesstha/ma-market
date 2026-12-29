@@ -10,7 +10,9 @@ import { supabase } from '../../supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { useOnline } from '../../hooks/useOnline'
 import { formatBDT } from '../../utils/formatBDT'
+
 import MobileLayout from '../../components/layout/MobileLayout'
+import { getMandatoryBundleKg, getEffectiveBundleKg, bundleLabel } from '../../utils/bundlePolicy'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -39,6 +41,7 @@ interface OrderItem {
   remaining_kg: number
 }
 
+/** Fallback when product size is not covered by the fixed-bundle policy */
 const KG_PER_BUNDLE = 50
 
 interface LineItem {
@@ -69,14 +72,16 @@ async function nextSaleNo(date: string) {
   return prefix + String(seq).padStart(4, '0')
 }
 
-function lineKg(l: LineItem): number {
+function lineKg(l: LineItem, products?: ProductOption[]): number {
   if (l.kg) return parseFloat(l.kg) || 0
-  return (parseFloat(l.bundles) || 0) * KG_PER_BUNDLE
+  const size = products?.find(p => p.id === l.productId)?.size
+  const bkg  = getEffectiveBundleKg(size, KG_PER_BUNDLE)
+  return (parseFloat(l.bundles) || 0) * bkg
 }
 
-function lineNet(l: LineItem): number | null {
+function lineNet(l: LineItem, prods?: ProductOption[]): number | null {
   if (l.ratePending) return null
-  const kg   = lineKg(l)
+  const kg   = lineKg(l, prods)
   const rate = parseFloat(l.rate) || 0
   const disc = parseFloat(l.discount) || 0
   if (!kg || !rate) return null
@@ -93,9 +98,10 @@ type SaleMode = 'direct' | 'order'
 export default function SmartSalesForm() {
   const navigate       = useNavigate()
   const [params]       = useSearchParams()
-  const { profile }    = useAuth()
+  const { profile, isSalesEntryOnly } = useAuth()
   const online         = useOnline()
   const isAdmin        = profile?.role === 'super_admin' || profile?.role === 'admin'
+
   const today          = todayDhaka()
 
   // ── Header fields ──────────────────────────────────────────────────────────
@@ -207,12 +213,13 @@ export default function SmartSalesForm() {
         const items = (data ?? []) as OrderItem[]
         if (items.length === 0) return
         const orderLines: LineItem[] = items.map(item => {
-          const bundles = Math.floor(item.remaining_kg / KG_PER_BUNDLE)
-          const looseKg = item.remaining_kg % KG_PER_BUNDLE
+          const pSize   = products.find(p => p.id === item.product_id)?.size
+          const bkg     = getEffectiveBundleKg(pSize, KG_PER_BUNDLE)
+          const bundles = Math.floor(item.remaining_kg / bkg)
           return newLine({
             productId: item.product_id,
             bundles:   bundles > 0 ? String(bundles) : '',
-            kg:        looseKg > 0 ? String(item.remaining_kg) : String(item.remaining_kg),
+            kg:        String(item.remaining_kg),
           })
         })
         setLines(orderLines)
@@ -229,23 +236,30 @@ export default function SmartSalesForm() {
     setLines(prev => prev.length > 1 ? prev.filter(l => l.uid !== uid) : prev)
   }
 
-  function handleBundleChange(uid: number, val: string) {
+  function lineBundleKg(productId: string): number {
+    const size = products.find(p => p.id === productId)?.size
+    return getEffectiveBundleKg(size, KG_PER_BUNDLE)
+  }
+
+  function handleBundleChange(uid: number, val: string, productId: string) {
+    const bs     = lineBundleKg(productId)
     const bundles = parseFloat(val) || 0
-    const kg = bundles * KG_PER_BUNDLE
+    const kg = bundles * bs
     updateLine(uid, { bundles: val, kg: kg > 0 ? String(kg) : '' })
   }
-  function handleKgChange(uid: number, val: string) {
+  function handleKgChange(uid: number, val: string, productId: string) {
+    const bs      = lineBundleKg(productId)
     const kg = parseFloat(val) || 0
-    const fullBundles = Math.floor(kg / KG_PER_BUNDLE)
+    const fullBundles = Math.floor(kg / bs)
     updateLine(uid, { kg: val, bundles: fullBundles > 0 ? String(fullBundles) : '' })
   }
 
   // ── Totals ─────────────────────────────────────────────────────────────────
-  const filledLines    = lines.filter(l => l.productId && lineKg(l) > 0)
-  const totalKg        = filledLines.reduce((s, l) => s + lineKg(l), 0)
+  const filledLines    = lines.filter(l => l.productId && lineKg(l, products) > 0)
+  const totalKg        = filledLines.reduce((s, l) => s + lineKg(l, products), 0)
   const totalBundles   = Math.floor(totalKg / KG_PER_BUNDLE)
   const looseKg        = totalKg % KG_PER_BUNDLE
-  const grossAmount    = filledLines.reduce((s, l) => s + (lineNet(l) ?? 0), 0)
+  const grossAmount    = filledLines.reduce((s, l) => s + (lineNet(l, products) ?? 0), 0)
   const totalDiscount  = filledLines.reduce((s, l) => s + (parseFloat(l.discount) || 0), 0)
   const pendingCount   = filledLines.filter(l => l.ratePending).length
   const received       = parseFloat(receivedAmount) || 0
@@ -289,6 +303,7 @@ export default function SmartSalesForm() {
     setError(null); setSaving(true)
     try {
       // Insert one sale transaction per line
+      // For sales-entry-only staff: always rate_pending, no rate value
       const rows = filledLines.map(l => ({
         entry_date:         entryDate,
         entry_type:         'sale',
@@ -296,22 +311,22 @@ export default function SmartSalesForm() {
         party_id:           partyId,
         product_id:         l.productId,
         qty_in_kg:          0,
-        qty_out_kg:         lineKg(l),
-        rate:               (!l.ratePending && l.rate) ? parseFloat(l.rate) : null,
-        discount:           parseFloat(l.discount) || 0,
-        rate_status:        l.ratePending ? 'pending' : 'confirmed',
+        qty_out_kg:         lineKg(l, products),
+        rate:               (!isSalesEntryOnly && !l.ratePending && l.rate) ? parseFloat(l.rate) : null,
+        discount:           isSalesEntryOnly ? 0 : (parseFloat(l.discount) || 0),
+        rate_status:        (isSalesEntryOnly || l.ratePending) ? 'pending' : 'confirmed',
         payment_account_id: null,     // credit; collection recorded separately below
         description:        description || null,
         reference:          invoiceNo,
-        bundle_count:       Math.floor(lineKg(l) / KG_PER_BUNDLE),
+        bundle_count:       Math.round(lineKg(l, products) / lineBundleKg(l.productId)),
         amount_input:       null,
       }))
 
       const { data: inserted, error: insErr } = await supabase.from('transactions').insert(rows).select('id')
       if (insErr) throw insErr
 
-      // If cash received, record a customer_collection transaction
-      if (received > 0 && payAccountId) {
+      // If cash received, record a customer_collection transaction (not for restricted staff)
+      if (!isSalesEntryOnly && received > 0 && payAccountId) {
         const { error: colErr } = await supabase.from('transactions').insert({
           entry_date:         entryDate,
           entry_type:         'customer_collection',
@@ -339,7 +354,7 @@ export default function SmartSalesForm() {
       )
 
       setSuccess(true)
-      setTimeout(() => navigate('/ledger/customer/' + partyId), 1400)
+      setTimeout(() => navigate(isSalesEntryOnly ? '/my-sales' : '/ledger/customer/' + partyId), 1400)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'সংরক্ষণ ব্যর্থ হয়েছে')
       setShowConfirm(false)
@@ -384,6 +399,11 @@ export default function SmartSalesForm() {
               <p className="text-xs text-green-200">ক্রেতা</p>
               <p className="text-base font-bold text-white">{customerName}</p>
             </div>
+            {isSalesEntryOnly && (
+              <div className="pt-2 border-t border-green-600 mt-2">
+                <p className="text-xs text-orange-300 font-semibold">⚠ রেট বাকি — অ্যাডমিন নির্ধারণ করবেন</p>
+              </div>
+            )}
           </div>
 
           {/* Product lines */}
@@ -398,10 +418,11 @@ export default function SmartSalesForm() {
             </div>
             {filledLines.map((l, i) => {
               const p    = products.find(x => x.id === l.productId)
-              const kg   = lineKg(l)
-              const net  = lineNet(l)
-              const bun  = Math.floor(kg / KG_PER_BUNDLE)
-              const lkg  = kg % KG_PER_BUNDLE
+              const kg   = lineKg(l, products)
+              const net  = lineNet(l, products)
+              const bkg  = lineBundleKg(l.productId)
+              const bun  = Math.floor(kg / bkg)
+              const lkg  = kg % bkg
               return (
                 <div key={l.uid} className={`px-4 py-3 ${i > 0 ? 'border-t border-gray-100' : ''}`}>
                   <div className="flex justify-between items-start gap-2">
@@ -411,8 +432,8 @@ export default function SmartSalesForm() {
                         <span className="text-xs text-gray-500">
                           {bun > 0 ? `${bun} বান্ডেল` : ''}{lkg > 0 ? ` ${lkg} KG` : ''}{bun === 0 && lkg === 0 ? `${kg} KG` : ''}
                         </span>
-                        {!l.ratePending && l.rate && <span className="text-xs text-gray-500">× ৳{l.rate}/KG</span>}
-                        {parseFloat(l.discount) > 0 && <span className="text-xs text-gray-500">ছাড় ৳{l.discount}</span>}
+                        {!isSalesEntryOnly && !l.ratePending && l.rate && <span className="text-xs text-gray-500">× ৳{l.rate}/KG</span>}
+                        {!isSalesEntryOnly && parseFloat(l.discount) > 0 && <span className="text-xs text-gray-500">ছাড় ৳{l.discount}</span>}
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
@@ -426,25 +447,35 @@ export default function SmartSalesForm() {
             })}
 
             {/* Totals */}
-            <div className="border-t-2 border-gray-100 bg-green-50">
-              {totalDiscount > 0 && (
-                <div className="flex justify-between px-4 py-2 border-b border-green-100">
-                  <span className="text-xs text-gray-500">মোট ছাড়</span>
-                  <span className="text-xs font-semibold text-orange-600">− {formatBDT(totalDiscount)}</span>
+            {isSalesEntryOnly
+              ? (
+                <div className="border-t-2 border-gray-100 bg-orange-50 px-4 py-3">
+                  <p className="text-xs font-semibold text-orange-700">রেট বাকি — অ্যাডমিন নির্ধারণ করবেন</p>
+                  <p className="text-xs text-orange-500 mt-0.5">মোট: {totalKg.toLocaleString()} KG · {filledLines.length}টি পণ্য</p>
                 </div>
-              )}
-              <div className="flex justify-between px-4 py-3">
-                <div>
-                  <span className="text-sm font-bold text-gray-700">নেট বিল</span>
-                  {hasPending && <p className="text-xs text-orange-500 mt-0.5">* রেট বাকি বাদে</p>}
+              )
+              : (
+                <div className="border-t-2 border-gray-100 bg-green-50">
+                  {totalDiscount > 0 && (
+                    <div className="flex justify-between px-4 py-2 border-b border-green-100">
+                      <span className="text-xs text-gray-500">মোট ছাড়</span>
+                      <span className="text-xs font-semibold text-orange-600">− {formatBDT(totalDiscount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between px-4 py-3">
+                    <div>
+                      <span className="text-sm font-bold text-gray-700">নেট বিল</span>
+                      {hasPending && <p className="text-xs text-orange-500 mt-0.5">* রেট বাকি বাদে</p>}
+                    </div>
+                    <span className="text-xl font-black text-green-700">{formatBDT(grossAmount)}</span>
+                  </div>
                 </div>
-                <span className="text-xl font-black text-green-700">{formatBDT(grossAmount)}</span>
-              </div>
-            </div>
+              )
+            }
           </div>
 
-          {/* Payment summary */}
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm divide-y divide-gray-100 overflow-hidden">
+          {/* Payment summary — hidden for staff mode */}
+          {!isSalesEntryOnly && <div className="bg-white rounded-2xl border border-gray-200 shadow-sm divide-y divide-gray-100 overflow-hidden">
             {received > 0 && payAccountId && (
               <div className="flex justify-between px-4 py-3">
                 <span className="text-xs text-gray-500">নগদ প্রাপ্তি ({accounts.find(a=>a.id===payAccountId)?.name})</span>
@@ -459,9 +490,9 @@ export default function SmartSalesForm() {
                 {formatBDT(Math.max(0, netDue))}
               </span>
             </div>
-          </div>
+          </div>}
 
-          {hasPending && (
+          {!isSalesEntryOnly && hasPending && (
             <div className="bg-orange-50 border border-orange-200 rounded-2xl px-4 py-3">
               <p className="text-sm font-semibold text-orange-700">⚠ {pendingCount}টি পণ্যের রেট বাকি</p>
               <p className="text-xs text-orange-500 mt-1">সেভ করার পরে "রেট বাকি" পেজ থেকে রেট দিতে পারবেন।</p>
@@ -483,8 +514,8 @@ export default function SmartSalesForm() {
             {saving
               ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               : success
-                ? <><svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> সংরক্ষিত</>
-                : `সেভ করুন — ${filledLines.length}টি পণ্য`}
+                ? <><svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> {isSalesEntryOnly ? 'জমা দেওয়া হয়েছে' : 'সংরক্ষিত'}</>
+                : isSalesEntryOnly ? `জমা দিন — ${filledLines.length}টি পণ্য` : `সেভ করুন — ${filledLines.length}টি পণ্য`}
           </button>
         </div>
       </div>
@@ -556,7 +587,7 @@ export default function SmartSalesForm() {
               <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ''}</option>
             ))}
           </select>
-          {partyId && shopBalance !== null && (
+          {!isSalesEntryOnly && partyId && shopBalance !== null && (
             <div className={`mt-2 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between ${shopBalance > 0 ? 'bg-orange-50 text-orange-700 border border-orange-200' : shopBalance < 0 ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-gray-50 text-gray-500 border border-gray-200'}`}>
               <span>বর্তমান বকেয়া</span>
               <span>{shopBalance > 0 ? `৳${formatBDT(shopBalance)} পাওনা` : shopBalance < 0 ? `৳${formatBDT(-shopBalance)} অগ্রিম` : 'শূন্য'}</span>
@@ -599,8 +630,10 @@ export default function SmartSalesForm() {
           <div className="space-y-3">
             {lines.map((line, idx) => {
               const stock      = stockMap[line.productId] ?? null
-              const kg         = lineKg(line)
-              const net        = lineNet(line)
+              const bkg        = lineBundleKg(line.productId)
+              const mandatoryKg = getMandatoryBundleKg(products.find(p => p.id === line.productId)?.size)
+              const kg         = lineKg(line, products)
+              const net        = lineNet(line, products)
               const remaining  = stock !== null ? stock - kg : null
               const lowStock   = remaining !== null && remaining < 0
 
@@ -636,7 +669,7 @@ export default function SmartSalesForm() {
                       {stock === null
                         ? 'লোড হচ্ছে…'
                         : <>
-                            <span>{Math.floor(stock / KG_PER_BUNDLE)} বান্ডেল + {(stock % KG_PER_BUNDLE).toFixed(0)} KG</span>
+                            <span>{Math.floor(stock / bkg)} বান্ডেল + {(stock % bkg).toFixed(0)} KG</span>
                             <span className="text-gray-400">({stock.toLocaleString()} KG)</span>
                           </>}
                       {remaining !== null && kg > 0 && (
@@ -650,60 +683,72 @@ export default function SmartSalesForm() {
                   {/* Bundle + KG inputs */}
                   <div className="grid grid-cols-2 gap-2 mb-2">
                     <div>
-                      <label className="block text-xs text-gray-400 mb-1">বান্ডেল (×{KG_PER_BUNDLE} KG)</label>
+                      <label className="block text-xs text-gray-400 mb-1 flex items-center gap-1">
+                        বান্ডেল (×{bkg} KG)
+                        {mandatoryKg !== null && (
+                          <span className="text-[10px] text-green-600 font-bold bg-green-50 px-1.5 py-0.5 rounded">
+                            {bundleLabel(bkg as 25 | 50)}
+                          </span>
+                        )}
+                      </label>
                       <input type="number" inputMode="decimal" placeholder="0"
                         value={line.bundles}
-                        onChange={e => handleBundleChange(line.uid, e.target.value)}
+                        onChange={e => handleBundleChange(line.uid, e.target.value, line.productId)}
                         className={inputCls} />
                     </div>
                     <div>
                       <label className="block text-xs text-gray-400 mb-1">KG</label>
                       <input type="number" inputMode="decimal" placeholder="0"
                         value={line.kg}
-                        onChange={e => handleKgChange(line.uid, e.target.value)}
-                        className={inputCls} />
+                        onChange={e => handleKgChange(line.uid, e.target.value, line.productId)}
+                        className={inputCls}
+                        readOnly={mandatoryKg !== null} />
                     </div>
                   </div>
 
-                  {/* Rate + discount */}
-                  <div className="grid grid-cols-2 gap-2 mb-2">
-                    <div>
-                      <label className="block text-xs text-gray-400 mb-1">রেট (৳/KG)</label>
-                      <input type="number" inputMode="decimal" placeholder="0.00"
-                        value={line.rate}
-                        disabled={line.ratePending}
-                        onChange={e => updateLine(line.uid, { rate: e.target.value })}
-                        className={inputCls + (line.ratePending ? ' bg-gray-100 text-gray-400' : '')} />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-400 mb-1">ছাড় (৳)</label>
-                      <input type="number" inputMode="decimal" placeholder="0"
-                        value={line.discount}
-                        onChange={e => updateLine(line.uid, { discount: e.target.value })}
-                        className={inputCls} />
-                    </div>
-                  </div>
-
-                  {/* Rate pending toggle */}
-                  <label className="flex items-center gap-2 cursor-pointer select-none mb-1">
-                    <input type="checkbox" checked={line.ratePending}
-                      onChange={e => updateLine(line.uid, { ratePending: e.target.checked, rate: '' })}
-                      className="w-4 h-4 accent-orange-500" />
-                    <span className="text-xs text-orange-600 font-medium">রেট বাকি (এখন অজানা)</span>
-                  </label>
+                  {/* Rate + discount — hidden for sales-entry-only staff */}
+                  {!isSalesEntryOnly && (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 mb-2">
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">রেট (৳/KG)</label>
+                          <input type="number" inputMode="decimal" placeholder="0.00"
+                            value={line.rate}
+                            disabled={line.ratePending}
+                            onChange={e => updateLine(line.uid, { rate: e.target.value })}
+                            className={inputCls + (line.ratePending ? ' bg-gray-100 text-gray-400' : '')} />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">ছাড় (৳)</label>
+                          <input type="number" inputMode="decimal" placeholder="0"
+                            value={line.discount}
+                            onChange={e => updateLine(line.uid, { discount: e.target.value })}
+                            className={inputCls} />
+                        </div>
+                      </div>
+                      <label className="flex items-center gap-2 cursor-pointer select-none mb-1">
+                        <input type="checkbox" checked={line.ratePending}
+                          onChange={e => updateLine(line.uid, { ratePending: e.target.checked, rate: '' })}
+                          className="w-4 h-4 accent-orange-500" />
+                        <span className="text-xs text-orange-600 font-medium">রেট বাকি (এখন অজানা)</span>
+                      </label>
+                    </>
+                  )}
 
                   {/* Line total */}
                   {kg > 0 && (
                     <div className="mt-2 pt-2 border-t border-gray-100 flex justify-between items-center">
                       <span className="text-xs text-gray-500">
-                        {Math.floor(kg / KG_PER_BUNDLE) > 0 && `${Math.floor(kg / KG_PER_BUNDLE)} বান্ডেল`}
-                        {kg % KG_PER_BUNDLE > 0 && ` + ${(kg % KG_PER_BUNDLE).toFixed(1)} KG`}
-                        {Math.floor(kg / KG_PER_BUNDLE) === 0 && `${kg} KG`}
-                        {!line.ratePending && line.rate && ` × ৳${line.rate}`}
+                        {Math.floor(kg / bkg) > 0 && `${Math.floor(kg / bkg)} বান্ডেল`}
+                        {kg % bkg > 0 && ` + ${(kg % bkg).toFixed(1)} KG`}
+                        {Math.floor(kg / bkg) === 0 && `${kg} KG`}
+                        {!isSalesEntryOnly && !line.ratePending && line.rate && ` × ৳${line.rate}`}
                       </span>
-                      <span className={`text-sm font-bold ${line.ratePending ? 'text-orange-500' : 'text-green-700'}`}>
-                        {line.ratePending ? 'রেট বাকি' : net !== null ? formatBDT(net) : '—'}
-                      </span>
+                      {isSalesEntryOnly
+                        ? <span className="text-xs font-semibold text-orange-500 bg-orange-50 px-2 py-0.5 rounded-full">রেট বাকি</span>
+                        : <span className={`text-sm font-bold ${line.ratePending ? 'text-orange-500' : 'text-green-700'}`}>
+                            {line.ratePending ? 'রেট বাকি' : net !== null ? formatBDT(net) : '—'}
+                          </span>}
                     </div>
                   )}
 
@@ -728,8 +773,8 @@ export default function SmartSalesForm() {
           </button>
         </div>
 
-        {/* Payment section */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 space-y-3">
+        {/* Payment section — hidden for sales-entry-only staff */}
+        {!isSalesEntryOnly && <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 space-y-3">
           <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">পেমেন্ট তথ্য</p>
 
           <div>
@@ -763,7 +808,21 @@ export default function SmartSalesForm() {
               value={description} onChange={e => setDescription(e.target.value)}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 resize-none" />
           </div>
-        </div>
+        </div>}
+
+        {/* Operational notes — always visible for staff mode */}
+        {isSalesEntryOnly && (
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">ডেলিভারি নোট — ঐচ্ছিক</p>
+            <textarea rows={2} placeholder="গন্তব্য, যানবাহন, মন্তব্য…"
+              value={description} onChange={e => setDescription(e.target.value)}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 resize-none" />
+            <div className="mt-3 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2.5">
+              <p className="text-xs font-semibold text-orange-700">⚠ রেট নির্ধারণ বাকি</p>
+              <p className="text-xs text-orange-500 mt-0.5">এই বিক্রয়ের রেট অ্যাডমিন নির্ধারণ করবেন। সুপার অ্যাডমিন অনুমোদনের পরে চূড়ান্ত হবে।</p>
+            </div>
+          </div>
+        )}
 
         {/* Summary */}
         {filledLines.length > 0 && (
@@ -784,33 +843,35 @@ export default function SmartSalesForm() {
                 <p className="text-lg font-black">{totalKg.toLocaleString()}</p>
               </div>
             </div>
-            <div className="border-t border-green-600 pt-3 space-y-1.5">
-              {totalDiscount > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-green-200">ছাড়</span>
-                  <span className="text-orange-300">− {formatBDT(totalDiscount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-base font-black">
-                <span className="text-green-100">নেট বিল {hasPending ? '(আংশিক)' : ''}</span>
-                <span>{formatBDT(grossAmount)}</span>
-              </div>
-              {received > 0 && (
-                <>
+            {!isSalesEntryOnly && (
+              <div className="border-t border-green-600 pt-3 space-y-1.5">
+                {totalDiscount > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-green-200">নগদ প্রাপ্তি</span>
-                    <span className="text-green-300">+ {formatBDT(received)}</span>
+                    <span className="text-green-200">ছাড়</span>
+                    <span className="text-orange-300">− {formatBDT(totalDiscount)}</span>
                   </div>
-                  <div className="flex justify-between text-sm font-bold border-t border-green-600 pt-1.5">
-                    <span className="text-green-100">বাকি / খাতায়</span>
-                    <span className={netDue > 0 ? 'text-red-300' : 'text-green-300'}>{formatBDT(Math.max(0, netDue))}</span>
-                  </div>
-                </>
-              )}
-              {hasPending && (
-                <p className="text-xs text-orange-300 mt-1">⚠ {pendingCount}টি পণ্যের রেট এখনো নির্ধারিত হয়নি</p>
-              )}
-            </div>
+                )}
+                <div className="flex justify-between text-base font-black">
+                  <span className="text-green-100">নেট বিল {hasPending ? '(আংশিক)' : ''}</span>
+                  <span>{formatBDT(grossAmount)}</span>
+                </div>
+                {received > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-green-200">নগদ প্রাপ্তি</span>
+                      <span className="text-green-300">+ {formatBDT(received)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-bold border-t border-green-600 pt-1.5">
+                      <span className="text-green-100">বাকি / খাতায়</span>
+                      <span className={netDue > 0 ? 'text-red-300' : 'text-green-300'}>{formatBDT(Math.max(0, netDue))}</span>
+                    </div>
+                  </>
+                )}
+                {hasPending && (
+                  <p className="text-xs text-orange-300 mt-1">⚠ {pendingCount}টি পণ্যের রেট এখনো নির্ধারিত হয়নি</p>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -824,9 +885,11 @@ export default function SmartSalesForm() {
         <button onClick={handleReview} disabled={!online || success}
           className="w-full h-12 bg-green-700 text-white font-bold text-base rounded-xl flex items-center justify-center gap-2 disabled:opacity-60 active:bg-green-800">
           {success
-            ? <><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> সংরক্ষিত</>
+            ? <><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> জমা দেওয়া হয়েছে</>
             : filledLines.length > 0
-              ? `পর্যালোচনা করুন — ${formatBDT(grossAmount)} →`
+              ? isSalesEntryOnly
+                ? `অনুমোদনের জন্য জমা দিন — ${filledLines.length}টি পণ্য →`
+                : `পর্যালোচনা করুন — ${formatBDT(grossAmount)} →`
               : 'পণ্য যোগ করুন'}
         </button>
       </div>

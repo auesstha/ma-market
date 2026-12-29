@@ -9,6 +9,7 @@ export interface Profile {
   full_name: string | null
   role: 'super_admin' | 'admin' | 'staff' | null
   status: 'pending' | 'active' | 'inactive' | 'suspended' | 'archived' | 'deleted'
+  is_sales_entry_only: boolean
   created_at: string
   updated_at: string
 }
@@ -33,6 +34,8 @@ interface AuthContextValue {
   hasAnyPermission: (module: string) => boolean
   /** True only for super_admin — use for exclusive super-admin UI/actions. */
   isSuperAdmin: boolean
+  /** True when this staff user has the Sales Entry Only restricted profile active. */
+  isSalesEntryOnly: boolean
   // Granular grant-based access
   grants: string[]
   hasGrant: (key: string) => boolean
@@ -240,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasPermission,
         hasAnyPermission,
         isSuperAdmin: profile?.role === 'super_admin',
+        isSalesEntryOnly: profile?.role === 'staff' && profile?.is_sales_entry_only === true,
         grants,
         hasGrant,
         previewingAs,
