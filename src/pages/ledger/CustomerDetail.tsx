@@ -1196,8 +1196,18 @@ export default function CustomerDetail() {
             <div className="bg-gray-50 rounded-2xl p-4 mb-5 space-y-1.5">
               <PrintInfoRow label="রিপোর্ট" value={reportTitle} />
               <PrintInfoRow label="দোকান" value={party?.name ?? ''} />
-              {activeDates && <PrintInfoRow label="তারিখ" value={`${activeDates.start} → ${activeDates.end}`} />}
-              {hasProductFilter && <PrintInfoRow label="পণ্য" value={selectedProducts.map(pid => availableProducts.get(pid) ?? pid).join(', ')} />}
+              <PrintInfoRow
+                label="তারিখ"
+                value={activeDates ? `${activeDates.start} → ${activeDates.end}` : 'সব তারিখ'}
+              />
+              <PrintInfoRow
+                label="পণ্য"
+                value={hasProductFilter ? selectedProducts.map(pid => availableProducts.get(pid) ?? pid).join(', ') : 'সব পণ্য'}
+              />
+              <PrintInfoRow
+                label="লেনদেনের ধরন"
+                value={hasTxnFilter ? selectedTxnGroups.join(', ') : 'সব ধরন'}
+              />
               <PrintInfoRow label="রেকর্ড" value={`${printSource.length}টি`} />
               {filteredTotals.sales > 0 && <PrintInfoRow label="বিক্রয়" value={formatBDT(filteredTotals.sales)} />}
               {filteredTotals.kg > 0  && <PrintInfoRow label="পরিমাণ" value={`${fmtNum(filteredTotals.kg)} কেজি`} />}
