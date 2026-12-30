@@ -86,7 +86,7 @@ export default function CustomerDiary({ partyId }: CustomerDiaryProps) {
     // ── Load transactions ────────────────────────────────────────────────────
     const { data: txns } = await supabase
       .from('transactions')
-      .select('id, txn_no, entry_date, entry_type, amount_input, qty_out_kg, qty_in_kg, rate_status, description, rate, discount')
+      .select('id, txn_no, entry_date, entry_type, amount_input, qty_out_kg, qty_in_kg, rate_status, description, rate, discount, product_id, products(size)')
       .eq('party_id', partyId)
       .eq('is_deleted', false)
       .order('entry_date', { ascending: false })
@@ -127,8 +127,9 @@ export default function CustomerDiary({ partyId }: CustomerDiaryProps) {
       if (!eventType) continue
 
       const cfg = EVENT_CONFIG[eventType]
+      const size = (t.products as { size?: string } | null)?.size
       let title = cfg.label
-      if (qty) title += ` — ${qty} KG`
+      if (qty) title += ` — ${size ? `#${size} · ` : ''}${qty} KG`
       if (t.rate_status === 'pending') title += ' (রেট বাকি)'
 
       events.push({

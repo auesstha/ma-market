@@ -277,7 +277,7 @@ export default function SmartSalesForm() {
     if (!partyId)     return 'ক্রেতা নির্বাচন করুন'
     if (filledLines.length === 0) return 'কমপক্ষে একটি পণ্যের পরিমাণ দিন'
     for (const l of filledLines) {
-      if (!l.ratePending && !l.rate) {
+      if (!isSalesEntryOnly && !l.ratePending && !l.rate) {
         const _prod = products.find(p => p.id === l.productId)
         const pName = _prod ? resolveName(_prod, entryLanguage) : ''
         return `"${pName}" — রেট দিন অথবা "রেট বাকি" চেক করুন`
