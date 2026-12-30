@@ -68,6 +68,7 @@ const NAV_SECTIONS: NavSection[] = [
     header: 'হিসাব',
     links: [
       { label: 'দোকান লেজার',      path: '/ledger/customers',      icon: '🏪', module: 'customers' },
+      { label: 'বকেয়া আদায়',      path: '/ledger/recovery',       icon: '💰', module: 'customers' },
       { label: 'ক্যাশবুক',         path: '/ledger/cashbook',       icon: '📒', module: 'cashbook' },
       { label: 'পেন্ডিং রেট',      path: '/stock/pending-rates',   icon: '⏳', module: 'cashbook' },
       { label: 'রিটার্ন তালিকা',   path: '/returns',               icon: '↩', module: 'customers' },

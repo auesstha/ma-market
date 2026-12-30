@@ -23,6 +23,7 @@ const NAV_SECTIONS = [
     header: 'হিসাব',
     links: [
       { label: 'দোকান লেজার',      path: '/ledger/customers',      icon: '🏪' },
+      { label: 'বকেয়া আদায়',      path: '/ledger/recovery',       icon: '💰' },
       { label: 'ক্যাশবুক',         path: '/ledger/cashbook',       icon: '📒' },
       { label: 'পেন্ডিং রেট',      path: '/stock/pending-rates',   icon: '⏳' },
       { label: 'রিটার্ন তালিকা',   path: '/returns',               icon: '↩' },
