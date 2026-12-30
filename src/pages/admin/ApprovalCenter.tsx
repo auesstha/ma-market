@@ -11,11 +11,18 @@ interface PendingTxn {
   qty_in_kg: number | null
   qty_out_kg: number | null
   rate: number | null
+  discount: number | null
+  rate_status: string | null
+  reference: string | null
+  description: string | null
   entry_date: string
   created_by: string
   submitted_at: string | null
   creator_name: string | null
   creator_email: string | null
+  party_name: string | null
+  product_name: string | null
+  product_size: string | null
 }
 
 const ENTRY_TYPE_BN: Record<string, string> = {
@@ -90,10 +97,16 @@ export default function ApprovalCenter() {
           qty_in_kg,
           qty_out_kg,
           rate,
+          discount,
+          rate_status,
+          reference,
+          description,
           entry_date,
           created_at,
           created_by,
-          profiles!transactions_created_by_fkey (full_name, email)
+          profiles!transactions_created_by_fkey (full_name, email),
+          parties (name),
+          products (name, size)
         `)
         .eq('status', 'pending_approval')
         .eq('is_deleted', false)
@@ -108,11 +121,18 @@ export default function ApprovalCenter() {
         qty_in_kg: row.qty_in_kg,
         qty_out_kg: row.qty_out_kg,
         rate: row.rate,
+        discount: row.discount ?? null,
+        rate_status: row.rate_status ?? null,
+        reference: row.reference ?? null,
+        description: row.description ?? null,
         entry_date: row.entry_date,
         created_by: row.created_by,
         submitted_at: row.created_at ?? null,
         creator_name: row.profiles?.full_name ?? null,
         creator_email: row.profiles?.email ?? null,
+        party_name: row.parties?.name ?? null,
+        product_name: row.products?.name ?? null,
+        product_size: row.products?.size ?? null,
       }))
 
       setTxns(mapped)
@@ -265,53 +285,120 @@ export default function ApprovalCenter() {
         ) : (
           <div className="space-y-3">
             {txns.map(txn => {
+              const qty = (txn.qty_out_kg ?? 0) > 0 ? txn.qty_out_kg : (txn.qty_in_kg ?? 0) > 0 ? txn.qty_in_kg : null
               const amount = computeAmount(txn)
               const typeBn = ENTRY_TYPE_BN[txn.entry_type] ?? txn.entry_type
               const creatorDisplay = txn.creator_name ?? txn.creator_email ?? 'অজানা'
               const submittedDate = txn.submitted_at ? formatDate(txn.submitted_at) : formatDate(txn.entry_date)
               const approvingThis = isLoading(txn.id, 'approve')
               const rejectingThis = isLoading(txn.id, 'reject')
+              const isPending = txn.rate_status === 'pending'
 
               return (
-                <div key={txn.id} className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div>
-                      <span className="text-sm font-bold text-gray-800">{typeBn}</span>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        জমাকারী: <span className="text-gray-700 font-medium">{creatorDisplay}</span>
-                      </p>
-                      <p className="text-xs text-gray-400 mt-0.5">{submittedDate}</p>
+                <div key={txn.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+
+                  {/* ── Header strip ── */}
+                  <div className="bg-amber-50 border-b border-amber-100 px-4 py-2.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full whitespace-nowrap">{typeBn}</span>
+                      {txn.reference && (
+                        <span className="text-xs font-mono text-gray-600 truncate">{txn.reference}</span>
+                      )}
                     </div>
-                    <div className="text-right flex-shrink-0">
-                      <span className="text-base font-bold text-blue-700">{formatBDT(amount)}</span>
+                    <span className="text-xs text-gray-500 whitespace-nowrap flex-shrink-0">{submittedDate}</span>
+                  </div>
+
+                  <div className="px-4 py-3 space-y-2.5">
+                    {/* Party */}
+                    {txn.party_name && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-gray-400 w-16 flex-shrink-0">দোকান</span>
+                        <span className="text-sm font-bold text-gray-900">{txn.party_name}</span>
+                      </div>
+                    )}
+
+                    {/* Product */}
+                    {txn.product_name && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-gray-400 w-16 flex-shrink-0">পণ্য</span>
+                        <span className="text-sm font-semibold text-gray-800">
+                          {txn.product_name}
+                          {txn.product_size && <span className="text-gray-500 font-normal"> ({txn.product_size})</span>}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Qty + Rate + Amount row */}
+                    <div className="grid grid-cols-3 gap-2 bg-gray-50 rounded-xl px-3 py-2.5">
+                      <div className="text-center">
+                        <p className="text-[10px] text-gray-400 mb-0.5">পরিমাণ (কেজি)</p>
+                        <p className="text-sm font-bold text-gray-800">
+                          {qty != null ? qty.toLocaleString('bn-BD') : '—'}
+                        </p>
+                      </div>
+                      <div className="text-center border-x border-gray-200">
+                        <p className="text-[10px] text-gray-400 mb-0.5">রেট</p>
+                        <p className={`text-sm font-bold ${isPending ? 'text-orange-500' : 'text-gray-800'}`}>
+                          {isPending ? 'বাকি' : txn.rate != null ? `৳${txn.rate.toLocaleString('bn-BD')}` : '—'}
+                        </p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-[10px] text-gray-400 mb-0.5">মোট</p>
+                        <p className="text-sm font-bold text-blue-700">
+                          {amount > 0 ? formatBDT(amount) : isPending ? '—' : '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Discount */}
+                    {(txn.discount ?? 0) > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-gray-400 w-16 flex-shrink-0">ছাড়</span>
+                        <span className="text-sm text-red-600 font-semibold">− {formatBDT(txn.discount!)}</span>
+                      </div>
+                    )}
+
+                    {/* Description */}
+                    {txn.description && (
+                      <div className="flex items-start gap-2">
+                        <span className="text-[11px] text-gray-400 w-16 flex-shrink-0 mt-0.5">বিবরণ</span>
+                        <span className="text-xs text-gray-600 leading-relaxed">{txn.description}</span>
+                      </div>
+                    )}
+
+                    {/* Submitter */}
+                    <div className="flex items-center gap-2 pt-0.5 border-t border-gray-100">
+                      <span className="text-[11px] text-gray-400 w-16 flex-shrink-0">জমাকারী</span>
+                      <span className="text-xs font-medium text-gray-700">{creatorDisplay}</span>
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  {/* ── Action buttons ── */}
+                  <div className="flex gap-2 px-4 pb-4">
                     <button
                       onClick={() => handleApprove(txn.id)}
                       disabled={!!actionLoading}
-                      className="flex-1 h-9 bg-green-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center disabled:opacity-50"
+                      className="flex-1 h-10 bg-green-500 text-white text-sm font-bold rounded-xl flex items-center justify-center disabled:opacity-50"
                     >
                       {approvingThis
                         ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        : 'অনুমোদন করুন'
+                        : '✓ অনুমোদন'
                       }
                     </button>
                     <button
                       onClick={() => handleReturn(txn.id)}
                       disabled={!!actionLoading}
-                      className="flex-1 h-9 bg-orange-400 text-white text-sm font-semibold rounded-xl flex items-center justify-center disabled:opacity-50"
+                      className="flex-1 h-10 bg-orange-400 text-white text-sm font-bold rounded-xl flex items-center justify-center disabled:opacity-50"
                     >
                       {isLoading(txn.id, 'return')
                         ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        : 'সংশোধন'
+                        : '↩ সংশোধন'
                       }
                     </button>
                     <button
                       onClick={() => handleReject(txn.id)}
                       disabled={!!actionLoading}
-                      className="flex-1 h-9 bg-red-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center disabled:opacity-50"
+                      className="flex-1 h-10 bg-red-500 text-white text-sm font-bold rounded-xl flex items-center justify-center disabled:opacity-50"
                     >
                       {rejectingThis
                         ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
