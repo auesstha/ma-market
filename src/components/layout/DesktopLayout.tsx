@@ -100,8 +100,9 @@ const NAV_SECTIONS: NavSection[] = [
   {
     header: 'অ্যাডমিন',
     links: [
-      { label: 'ব্যবহারকারী',  path: '/admin/users',   icon: '👥', superAdminOnly: true },
-      { label: 'মাস্টার ডেটা', path: '/admin/master',  icon: '🗂',  superAdminOnly: true },
+      { label: 'ব্যবহারকারী',  path: '/admin/users',          icon: '👥', superAdminOnly: true },
+      { label: 'রেট নির্ধারণ', path: '/admin/pending-rates',  icon: '⏳', superAdminOnly: false },
+      { label: 'মাস্টার ডেটা', path: '/admin/master',         icon: '🗂',  superAdminOnly: true },
       { label: 'ডকুমেন্ট',     path: '/admin/documents', icon: '📎', superAdminOnly: true },
       { label: 'ব্যাকআপ',      path: '/admin/backup',  icon: '📥', superAdminOnly: true },
       { label: 'নির্দেশিকা',    path: '/help',          icon: '📖', superAdminOnly: true },

@@ -56,6 +56,7 @@ const NAV_SECTIONS = [
     header: 'অ্যাডমিন',
     links: [
       { label: 'ব্যবহারকারী',  path: '/admin/users',          icon: '👥' },
+      { label: 'রেট নির্ধারণ', path: '/admin/pending-rates',  icon: '⏳' },
       { label: 'মাস্টার ডেটা', path: '/admin/master',         icon: '🗂' },
       { label: 'ব্যাকআপ',      path: '/admin/backup',         icon: '📥' },
       { label: 'নির্দেশিকা',    path: '/help',                 icon: '📖' },
