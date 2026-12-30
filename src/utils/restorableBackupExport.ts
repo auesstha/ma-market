@@ -124,7 +124,7 @@ export async function exportRestorableBackup(
       version: '2.0',
       exported_at: exportedAt,
       exported_by_email: userEmail,
-      app: 'MA Market — AMA Metal GI Wire Factory',
+      app: 'MA Market',
       table_counts: counts,
     },
     payment_accounts:     data.payment_accounts,
