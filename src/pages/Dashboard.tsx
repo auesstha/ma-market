@@ -113,9 +113,10 @@ export default function Dashboard() {
 
   const [marketDaily,  setMarketDaily]  = useState<MarketDaily | null>(null)
   const [cashAccts,    setCashAccts]    = useState<CashAccount[]>([])
-  const [pendingRateCount,  setPendingRateCount]  = useState<number | null>(null)
-  const [_pendingOrderCount, _setPendingOrderCount] = useState<number | null>(null)
-  const [myTaskCount,  setMyTaskCount]  = useState<number | null>(null)
+  const [pendingRateCount,     setPendingRateCount]     = useState<number | null>(null)
+  const [_pendingOrderCount, _setPendingOrderCount]    = useState<number | null>(null)
+  const [myTaskCount,          setMyTaskCount]          = useState<number | null>(null)
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number | null>(null)
   const [loading,      setLoading]      = useState(true)
   const [loadError,    setLoadError]    = useState<string | null>(null)
   const [lastRefreshed, setLastRefreshed] = useState<string | null>(null)
@@ -162,7 +163,14 @@ export default function Dashboard() {
       // orders table not yet in schema — skip
       if (profile?.id) {
         queries.push(q(supabase.from('tasks').select('id', { count: 'exact', head: true })
-          .eq('assigned_to', profile.id).eq('status', 'pending')))
+          .eq('assigned_to', profile.id).eq('status', 'pending')))   // 3
+      }
+
+      // Pending approvals count — only relevant for admin/super_admin
+      const isAdminUserQ = profile?.role === 'super_admin' || profile?.role === 'admin'
+      if (isAdminUserQ) {
+        queries.push(q(supabase.from('transactions').select('id', { count: 'exact', head: true })
+          .eq('status', 'pending_approval').eq('is_deleted', false))) // 4 (or 3 if no tasks)
       }
 
       const results = await Promise.allSettled(queries)
@@ -181,12 +189,24 @@ export default function Dashboard() {
         setPendingRateCount(rateRes.value.count ?? 0)
       }
 
-      // Tasks (index 3)
-      const taskIdx = 3
-      const taskResult = results[taskIdx]
-      if (taskResult?.status === 'fulfilled') {
-        const r = taskResult as PromiseSettledResult<{ count: number | null }>
-        if (r.status === 'fulfilled') setMyTaskCount(r.value.count ?? 0)
+      // Tasks (index 3 when profile.id exists)
+      const taskIdx = profile?.id ? 3 : -1
+      if (taskIdx >= 0) {
+        const taskResult = results[taskIdx]
+        if (taskResult?.status === 'fulfilled') {
+          const r = taskResult as PromiseSettledResult<{ count: number | null }>
+          if (r.status === 'fulfilled') setMyTaskCount(r.value.count ?? 0)
+        }
+      }
+
+      // Pending approvals (index 4 if tasks query ran, else 3)
+      if (isAdminUserQ) {
+        const approvalIdx = profile?.id ? 4 : 3
+        const approvalResult = results[approvalIdx]
+        if (approvalResult?.status === 'fulfilled') {
+          const r = approvalResult as PromiseSettledResult<{ count: number | null }>
+          if (r.status === 'fulfilled') setPendingApprovalCount(r.value.count ?? 0)
+        }
       }
 
       // Market daily
@@ -546,14 +566,16 @@ export default function Dashboard() {
 
         {/* ── Quick Actions ────────────────────────────────────────────────── */}
         {(() => {
+          const isAdminUser = profile?.role === 'super_admin' || profile?.role === 'admin'
           const actions = [
-            { key: 'planner', icon: '🗺️', label: 'দৈনিক পরিকল্পনা', path: '/planner',                                  cond: canCustomers, bg: 'bg-green-800' },
-            { key: 'entry',   icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                                   cond: true,         bg: 'bg-green-700' },
-            { key: 'sales',   icon: '🛍️', label: 'বিক্রয়',          path: '/entry/sales',                             cond: canCustomers, bg: 'bg-teal-700' },
-            { key: 'collect', icon: '💵', label: 'ক্রেতা আদায়',     path: '/entry/cashbook?type=customer_collection', cond: canCustomers, bg: 'bg-emerald-700' },
-            { key: 'expense', icon: '📤', label: 'ব্যয়',             path: '/entry/cashbook?type=expense',             cond: canCashbook,  bg: 'bg-rose-700' },
-            { key: 'order',   icon: '📋', label: 'নতুন অর্ডার',      path: '/orders/new',                             cond: canCustomers, bg: 'bg-purple-700' },
-            { key: 'tasks',   icon: '✅', label: 'কাজের তালিকা',     path: '/tasks',                                  cond: true,         bg: 'bg-sky-700' },
+            { key: 'approval', icon: '✅', label: 'অনুমোদন', path: '/admin/approvals', cond: isAdminUser, bg: 'bg-amber-700', badge: pendingApprovalCount ?? 0 },
+            { key: 'planner', icon: '🗺️', label: 'দৈনিক পরিকল্পনা', path: '/planner',                                  cond: canCustomers, bg: 'bg-green-800', badge: 0 },
+            { key: 'entry',   icon: '➕', label: 'এন্ট্রি সেন্টার', path: '/entry',                                   cond: true,         bg: 'bg-green-700', badge: 0 },
+            { key: 'sales',   icon: '🛍️', label: 'বিক্রয়',          path: '/entry/sales',                             cond: canCustomers, bg: 'bg-teal-700',  badge: 0 },
+            { key: 'collect', icon: '💵', label: 'ক্রেতা আদায়',     path: '/entry/cashbook?type=customer_collection', cond: canCustomers, bg: 'bg-emerald-700', badge: 0 },
+            { key: 'expense', icon: '📤', label: 'ব্যয়',             path: '/entry/cashbook?type=expense',             cond: canCashbook,  bg: 'bg-rose-700',  badge: 0 },
+            { key: 'order',   icon: '📋', label: 'নতুন অর্ডার',      path: '/orders/new',                             cond: canCustomers, bg: 'bg-purple-700', badge: 0 },
+            { key: 'tasks',   icon: '✅', label: 'কাজের তালিকা',     path: '/tasks',                                  cond: true,         bg: 'bg-sky-700',   badge: 0 },
           ].filter(a => a.cond)
 
           if (actions.length === 0) return null
@@ -564,7 +586,12 @@ export default function Dashboard() {
                 <div className="grid grid-cols-3 gap-2">
                   {actions.map(a => (
                     <button key={a.key} onClick={() => navigate(a.path)}
-                      className={`${a.bg} rounded-2xl px-2 py-3.5 flex flex-col items-center gap-1.5 shadow-sm active:opacity-85 press`}>
+                      className={`${a.bg} rounded-2xl px-2 py-3.5 flex flex-col items-center gap-1.5 shadow-sm active:opacity-85 press relative`}>
+                      {a.badge > 0 && (
+                        <span className="absolute top-2 right-2 bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[16px] text-center leading-none">
+                          {a.badge > 99 ? '99+' : a.badge}
+                        </span>
+                      )}
                       <span className="text-2xl leading-none">{a.icon}</span>
                       <span className="text-[11px] font-bold text-white leading-tight text-center">{a.label}</span>
                     </button>
