@@ -23,6 +23,7 @@ interface PendingTxn {
   party_name: string | null
   product_name: string | null
   product_size: string | null
+  bundle_count: number | null
 }
 
 const ENTRY_TYPE_BN: Record<string, string> = {
@@ -99,6 +100,7 @@ export default function ApprovalCenter() {
           rate,
           discount,
           rate_status,
+          bundle_count,
           reference,
           description,
           entry_date,
@@ -133,6 +135,7 @@ export default function ApprovalCenter() {
         party_name: row.parties?.name ?? null,
         product_name: row.products?.name ?? null,
         product_size: row.products?.size ?? null,
+        bundle_count: row.bundle_count ?? null,
       }))
 
       setTxns(mapped)
@@ -349,6 +352,14 @@ export default function ApprovalCenter() {
                         </p>
                       </div>
                     </div>
+
+                    {/* Bundle count */}
+                    {(txn.bundle_count ?? 0) > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-gray-400 w-16 flex-shrink-0">হন্তার</span>
+                        <span className="text-sm font-semibold text-gray-800">{txn.bundle_count} হন্তা</span>
+                      </div>
+                    )}
 
                     {/* Discount */}
                     {(txn.discount ?? 0) > 0 && (
