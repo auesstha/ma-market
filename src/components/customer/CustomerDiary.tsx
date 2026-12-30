@@ -128,25 +128,15 @@ export default function CustomerDiary({ partyId }: CustomerDiaryProps) {
 
       const cfg = EVENT_CONFIG[eventType]
       const prod = t.products as { name?: string; size?: string; type?: string } | null
+      const prodName = prod?.name ?? null   // e.g. "GI WIRE", "ELECTRO WIRE", "MS WIRE"
       const size = prod?.size
-      const prodType = prod?.type   // e.g. 'gi_wire', 'black_wire', 'jhar_wire'
-
-      // Human-readable wire type label for disambiguation
-      const TYPE_SHORT: Record<string, string> = {
-        gi_wire:          'GI',
-        black_wire:       'BW',
-        black_wire_pora:  'BW(পোড়া)',
-        jhar_wire:        'ইলেক্ট্রো',
-        scrap:            'স্ক্র্যাপ',
-      }
-      const typeLabel = prodType ? TYPE_SHORT[prodType] ?? prodType : null
 
       let title = cfg.label
       if (qty) {
-        // Show: বিক্রয় — GI #16 · 1000 KG  or  বিক্রয় — ইলেক্ট্রো #16 · 1000 KG
+        // Show: বিক্রয় — ELECTRO WIRE · 600 KG  or  বিক্রয় — GI WIRE #16 · 1000 KG
         const parts: string[] = []
-        if (typeLabel) parts.push(typeLabel)
-        if (size) parts.push(`#${size}`)
+        if (prodName) parts.push(prodName)
+        else if (size) parts.push(`#${size}`)
         title += ` — ${parts.length ? parts.join(' ') + ' · ' : ''}${qty} KG`
       }
       if (t.rate_status === 'pending') title += ' (রেট বাকি)'
