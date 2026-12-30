@@ -4,12 +4,13 @@ import MobileLayout from '../../components/layout/MobileLayout'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../supabase'
 import {
-  exportFullBackup, exportToExcel, exportToCSV, exportImportTemplate,
-  type SheetRow, type BackupSheetDef,
+  exportToExcel, exportToCSV,
+  type SheetRow,
 } from '../../utils/exportUtils'
 import { exportWorkingAccounts, type WorkingAccountsOptions } from '../../utils/workingAccountsExport'
+import { exportRestorableBackup } from '../../utils/restorableBackupExport'
 
-// ── Sheet definitions ─────────────────────────────────────────────────────────
+// ── Individual table definitions (advanced section) ───────────────────────────
 
 interface RawTableDef {
   key: string; label: string; table: string
@@ -18,49 +19,32 @@ interface RawTableDef {
 }
 
 const RAW_TABLES: RawTableDef[] = [
-  { key: 'transactions',         label: 'ক্যাশবুক (লেনদেন)',  table: 'transactions',         filter: { column: 'is_deleted', value: false }, sheetName: 'Raw_Cashbook' },
-  { key: 'production_log',       label: 'উৎপাদন লগ',          table: 'production_log',        sheetName: 'Raw_Production' },
-  { key: 'bhatti_log',           label: 'ভাট্টি লগ',           table: 'bhatti_log',            sheetName: 'Raw_Bhatti' },
-  { key: 'parties',              label: 'পক্ষসমূহ (পার্টি)',    table: 'parties',               sheetName: 'Raw_Parties' },
-  { key: 'products',             label: 'পণ্য',                table: 'products',              sheetName: 'Raw_Products' },
-  { key: 'materials',            label: 'কাঁচামাল',            table: 'materials',             sheetName: 'Raw_Materials' },
-  { key: 'workers',              label: 'শ্রমিক',              table: 'workers',               sheetName: 'Raw_Workers' },
-  { key: 'salary_history',       label: 'বেতন ইতিহাস',         table: 'salary_history',        sheetName: 'Raw_Salary' },
-  { key: 'attendance_weekly',    label: 'হাজিরা (সাপ্তাহিক)',  table: 'attendance_weekly',     sheetName: 'Raw_Attendance' },
-  { key: 'outside_labour_bills', label: 'বাইরের শ্রম বিল',     table: 'outside_labour_bills',  sheetName: 'Raw_Labour' },
-  { key: 'trips',                label: 'ট্রিপ',               table: 'trips',                 sheetName: 'Raw_Trips' },
-  { key: 'loans',                label: 'ঋণ',                  table: 'loans',                 sheetName: 'Raw_Loans' },
-  { key: 'assets',               label: 'সম্পদ',               table: 'assets',                sheetName: 'Raw_Assets' },
-  { key: 'expense_items',        label: 'ব্যয়ের আইটেম',        table: 'expense_items',         sheetName: 'Raw_Expenses' },
-  { key: 'payment_accounts',     label: 'পেমেন্ট অ্যাকাউন্ট',  table: 'payment_accounts',      sheetName: 'Raw_Accounts' },
-  { key: 'cost_centers',         label: 'কস্ট সেন্টার',         table: 'cost_centers',          sheetName: 'Raw_CostCenters' },
-  { key: 'audit_log',            label: 'অডিট লগ',             table: 'audit_log',             sheetName: 'Raw_AuditLog' },
-]
-
-interface ViewDef { key: string; label: string; view: string; sheetName: string }
-
-const VIEWS: ViewDef[] = [
-  { key: 'v_cashbook',       label: 'ক্যাশবুক (গণনা করা)',   view: 'v_cashbook',         sheetName: 'Cashbook' },
-  { key: 'v_cash_pos',       label: 'নগদ ও ব্যাংক অবস্থান',  view: 'v_cash_position',    sheetName: 'CashPosition' },
-  { key: 'v_product_stock',  label: 'পণ্য স্টক',             view: 'v_product_stock',    sheetName: 'ProductStock' },
-  { key: 'v_material_stock', label: 'কাঁচামাল স্টক',          view: 'v_material_stock',   sheetName: 'MaterialStock' },
-  { key: 'v_supp_ledger',    label: 'সরবরাহকারী লেজার',       view: 'v_supplier_ledger',  sheetName: 'SupplierLedger' },
-  { key: 'v_cust_ledger',    label: 'ক্রেতা লেজার',           view: 'v_customer_ledger',  sheetName: 'CustomerLedger' },
-  { key: 'v_weekly_payroll', label: 'সাপ্তাহিক মজুরি',       view: 'v_weekly_payroll',   sheetName: 'WeeklyPayroll' },
-  { key: 'v_prod_daily',     label: 'দৈনিক উৎপাদন',          view: 'v_production_daily', sheetName: 'ProductionDaily' },
-  { key: 'v_pending_rates',  label: 'পেন্ডিং রেট',           view: 'v_pending_rates',    sheetName: 'PendingRates' },
-  { key: 'v_supp_summary',   label: 'সরবরাহকারী সারসংক্ষেপ', view: 'v_supplier_summary', sheetName: 'SupplierSummary' },
-  { key: 'v_cust_summary',   label: 'ক্রেতা সারসংক্ষেপ',     view: 'v_customer_summary', sheetName: 'CustomerSummary' },
+  { key: 'transactions',         label: 'লেনদেন',              table: 'transactions',         filter: { column: 'is_deleted', value: false }, sheetName: 'Transactions' },
+  { key: 'production_log',       label: 'উৎপাদন লগ',          table: 'production_log',        sheetName: 'Production' },
+  { key: 'bhatti_log',           label: 'ভাট্টি লগ',           table: 'bhatti_log',            sheetName: 'Bhatti' },
+  { key: 'parties',              label: 'পক্ষসমূহ',            table: 'parties',               sheetName: 'Parties' },
+  { key: 'products',             label: 'পণ্য',                table: 'products',              sheetName: 'Products' },
+  { key: 'materials',            label: 'কাঁচামাল',            table: 'materials',             sheetName: 'Materials' },
+  { key: 'workers',              label: 'শ্রমিক',              table: 'workers',               sheetName: 'Workers' },
+  { key: 'salary_history',       label: 'বেতন ইতিহাস',         table: 'salary_history',        sheetName: 'Salary' },
+  { key: 'attendance_weekly',    label: 'সাপ্তাহিক হাজিরা',    table: 'attendance_weekly',     sheetName: 'Attendance' },
+  { key: 'outside_labour_bills', label: 'বাইরের শ্রম বিল',     table: 'outside_labour_bills',  sheetName: 'LabourBills' },
+  { key: 'trips',                label: 'ট্রিপ',               table: 'trips',                 sheetName: 'Trips' },
+  { key: 'loans',                label: 'ঋণ',                  table: 'loans',                 sheetName: 'Loans' },
+  { key: 'assets',               label: 'সম্পদ',               table: 'assets',                sheetName: 'Assets' },
+  { key: 'expense_items',        label: 'ব্যয়ের আইটেম',        table: 'expense_items',         sheetName: 'Expenses' },
+  { key: 'payment_accounts',     label: 'হিসাব',               table: 'payment_accounts',      sheetName: 'Accounts' },
+  { key: 'cost_centers',         label: 'কস্ট সেন্টার',         table: 'cost_centers',          sheetName: 'CostCenters' },
 ]
 
 type Status = 'idle' | 'loading' | 'done' | 'error'
 
 const DATE_RANGES = [
-  { key: 'all',      label: 'সম্পূর্ণ ইতিহাস' },
-  { key: 'today',    label: 'আজ' },
-  { key: 'week',     label: 'চলতি সপ্তাহ' },
-  { key: 'month',    label: 'চলতি মাস' },
-  { key: 'custom',   label: 'নির্ধারিত তারিখ' },
+  { key: 'all',    label: 'সম্পূর্ণ' },
+  { key: 'month',  label: 'এই মাস' },
+  { key: 'week',   label: 'এই সপ্তাহ' },
+  { key: 'today',  label: 'আজ' },
+  { key: 'custom', label: 'নির্ধারিত' },
 ]
 
 function getDateRange(key: string): WorkingAccountsOptions {
@@ -68,10 +52,9 @@ function getDateRange(key: string): WorkingAccountsOptions {
   const dhakaDate = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })
   if (key === 'today') return { dateFrom: dhakaDate, dateTo: dhakaDate }
   if (key === 'week') {
-    // Saturday–Friday week
     const d = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }))
-    const dow = d.getDay() // 0=Sun
-    const satOffset = dow === 6 ? 0 : -(dow + 1) // days back to Saturday
+    const dow = d.getDay()
+    const satOffset = dow === 6 ? 0 : -(dow + 1)
     const sat = new Date(d); sat.setDate(d.getDate() + satOffset)
     const fri = new Date(sat); fri.setDate(sat.getDate() + 6)
     return { dateFrom: sat.toLocaleDateString('en-CA'), dateTo: fri.toLocaleDateString('en-CA') }
@@ -82,7 +65,7 @@ function getDateRange(key: string): WorkingAccountsOptions {
     const last  = new Date(d.getFullYear(), d.getMonth() + 1, 0).toLocaleDateString('en-CA')
     return { dateFrom: first, dateTo: last }
   }
-  return {}  // 'all'
+  return {}
 }
 
 export default function BackupExport() {
@@ -90,23 +73,25 @@ export default function BackupExport() {
   const { profile } = useAuth()
   const isSuperAdmin = profile?.role === 'super_admin'
 
-  const [fullStatus,     setFullStatus]     = useState<Status>('idle')
-  const [templateStatus, setTemplateStatus] = useState<Status>('idle')
-  const [rowStatus,      setRowStatus]      = useState<Record<string, Status>>({})
-  const [lastBackup,     setLastBackup]     = useState<Date | null>(null)
-  const [totalRecords,   setTotalRecords]   = useState<number | null>(null)
-  const [log,            setLog]            = useState<string[]>([])
-  const [viewErrors,     setViewErrors]     = useState<string[]>([])
+  // Excel working accounts state
+  const [waStatus,   setWaStatus]   = useState<Status>('idle')
+  const [waLog,      setWaLog]      = useState<string[]>([])
+  const [waRange,    setWaRange]    = useState('all')
+  const [waDateFrom, setWaDateFrom] = useState('')
+  const [waDateTo,   setWaDateTo]   = useState('')
 
-  // Working accounts state
-  const [waStatus,     setWaStatus]     = useState<Status>('idle')
-  const [waLog,        setWaLog]        = useState<string[]>([])
-  const [waRange,      setWaRange]      = useState<string>('all')
-  const [waDateFrom,   setWaDateFrom]   = useState<string>('')
-  const [waDateTo,     setWaDateTo]     = useState<string>('')
+  // Restorable JSON backup state
+  const [jsonStatus, setJsonStatus] = useState<Status>('idle')
+  const [jsonLog,    setJsonLog]    = useState<string[]>([])
 
-  function addLog(msg: string) { setLog(prev => [msg, ...prev.slice(0, 29)]) }
-  function addWaLog(msg: string) { setWaLog(prev => [msg, ...prev.slice(0, 49)]) }
+  // Individual table export state
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [rowStatus,    setRowStatus]    = useState<Record<string, Status>>({})
+
+  function addWaLog(msg: string)   { setWaLog(prev  => [msg, ...prev.slice(0, 49)]) }
+  function addJsonLog(msg: string) { setJsonLog(prev => [msg, ...prev.slice(0, 29)]) }
+
+  // ── Handlers ──────────────────────────────────────────────────────────────────
 
   async function handleWorkingAccounts() {
     setWaStatus('loading'); setWaLog([])
@@ -124,55 +109,16 @@ export default function BackupExport() {
     }
   }
 
-  async function fetchTable(def: RawTableDef): Promise<SheetRow[]> {
-    let q = supabase.from(def.table).select('*')
-    if (def.filter) q = q.eq(def.filter.column, def.filter.value)
-    const { data, error } = await q
-    if (error) throw new Error(`${def.label}: ${error.message}`)
-    return (data ?? []) as SheetRow[]
-  }
-
-  async function fetchView(def: ViewDef): Promise<SheetRow[]> {
-    const { data, error } = await supabase.from(def.view).select('*')
-    if (error) { addLog(`⚠ ${def.label}: ${error.message}`); return [] }
-    return (data ?? []) as SheetRow[]
-  }
-
-  async function handleFullBackup() {
-    setFullStatus('loading'); setLog([]); setViewErrors([])
+  async function handleRestorableBackup() {
+    setJsonStatus('loading'); setJsonLog([])
     try {
-      addLog('🔄 ব্যাকআপ শুরু হচ্ছে…')
-      const rawSheets: BackupSheetDef[] = []
-      let total = 0
-      for (const def of RAW_TABLES) {
-        addLog(`📋 ${def.label}…`)
-        try {
-          const data = await fetchTable(def)
-          total += data.length
-          rawSheets.push({ name: def.sheetName, label: def.label, data })
-          addLog(`✓ ${def.label}: ${data.length}`)
-        } catch (e) { addLog(`✗ ${def.label}: ${(e as Error).message}`) }
-      }
-      const viewSheets: BackupSheetDef[] = []
-      const errs: string[] = []
-      for (const def of VIEWS) {
-        addLog(`📊 ${def.label}…`)
-        const data = await fetchView(def)
-        if (data.length > 0) { viewSheets.push({ name: def.sheetName, label: def.label, data }); addLog(`✓ ${def.label}: ${data.length}`) }
-        else errs.push(def.label)
-      }
-      setViewErrors(errs)
-      setTotalRecords(total)
-      const generatedAt = new Date().toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })
-      exportFullBackup(rawSheets, viewSheets, { generatedAt, totalRecords: total, version: 'v1.9.0' })
-      setLastBackup(new Date())
-      setFullStatus('done')
-      addLog(`✅ সম্পন্ন — ${total} রেকর্ড`)
-      setTimeout(() => setFullStatus('idle'), 5000)
+      await exportRestorableBackup(profile?.email ?? '', addJsonLog)
+      setJsonStatus('done')
+      setTimeout(() => setJsonStatus('idle'), 5000)
     } catch (e) {
-      addLog(`❌ ব্যর্থ: ${(e as Error).message}`)
-      setFullStatus('error')
-      setTimeout(() => setFullStatus('idle'), 5000)
+      addJsonLog(`❌ ব্যর্থ: ${(e as Error).message}`)
+      setJsonStatus('error')
+      setTimeout(() => setJsonStatus('idle'), 5000)
     }
   }
 
@@ -180,229 +126,279 @@ export default function BackupExport() {
     const k = def.key + format
     setRowStatus(s => ({ ...s, [k]: 'loading' }))
     try {
-      const data = await fetchTable(def)
+      let q = supabase.from(def.table).select('*')
+      if (def.filter) q = q.eq(def.filter.column, def.filter.value)
+      const { data, error } = await q
+      if (error) throw new Error(error.message)
       const dateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' })
-      if (format === 'excel') exportToExcel(data, `ama_${def.key}_${dateStr}`, def.sheetName)
-      else exportToCSV(data, `ama_${def.key}_${dateStr}`)
+      if (format === 'excel') exportToExcel(data as SheetRow[], `ama_${def.key}_${dateStr}`, def.sheetName)
+      else exportToCSV(data as SheetRow[], `ama_${def.key}_${dateStr}`)
       setRowStatus(s => ({ ...s, [k]: 'done' }))
       setTimeout(() => setRowStatus(s => ({ ...s, [k]: 'idle' })), 2500)
-    } catch { setRowStatus(s => ({ ...s, [k]: 'error' })); setTimeout(() => setRowStatus(s => ({ ...s, [k]: 'idle' })), 3000) }
+    } catch {
+      setRowStatus(s => ({ ...s, [k]: 'error' }))
+      setTimeout(() => setRowStatus(s => ({ ...s, [k]: 'idle' })), 3000)
+    }
   }
 
-  function statusIcon(st: Status) {
-    if (st === 'loading') return <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin inline-block mr-1" />
-    if (st === 'done') return <span className="mr-1">✓</span>
-    if (st === 'error') return <span className="mr-1">✗</span>
-    return null
+  function btnLabel(st: Status, idle: string, loading: string): string {
+    if (st === 'loading') return loading
+    if (st === 'done')    return '✓ সম্পন্ন'
+    if (st === 'error')   return '✗ ত্রুটি — আবার চেষ্টা'
+    return idle
   }
+
+  // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
     <MobileLayout>
-      <div className="bg-blue-800 text-white px-4 py-4 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-1 active:opacity-70">
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <div className="flex-1">
-          <h1 className="text-base font-bold">ব্যাকআপ ও এক্সপোর্ট</h1>
-          <p className="text-xs text-blue-200">ডেটা সুরক্ষা ও পুনরুদ্ধার কেন্দ্র</p>
+
+      {/* Header */}
+      <div className="bg-blue-900 text-white px-4 pt-5 pb-4 sticky top-0 z-10 shadow">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate(-1)}
+            className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center active:bg-white/30"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div>
+            <h1 className="text-lg font-extrabold">ব্যাকআপ কেন্দ্র</h1>
+            <p className="text-xs text-blue-200">ডেটা সুরক্ষা ও পুনরুদ্ধার</p>
+          </div>
         </div>
-        {lastBackup && (
-          <p className="text-[10px] text-blue-200 text-right leading-tight">
-            শেষ ব্যাকআপ<br />
-            {lastBackup.toLocaleTimeString('bn-BD', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' })}
-          </p>
-        )}
       </div>
 
-      <div className="px-4 py-4 space-y-5">
+      <div className="px-4 py-4 space-y-4 pb-10">
 
-        {/* ── Working Accounts Excel ── */}
-        {isSuperAdmin ? (
-          <div className="bg-gradient-to-br from-green-700 to-green-900 rounded-2xl p-5 text-white shadow-lg">
-            <div className="flex items-start gap-3 mb-4">
-              <span className="text-3xl">📒</span>
-              <div>
-                <p className="text-base font-bold">সম্পূর্ণ ব্যবহারযোগ্য হিসাব ব্যাকআপ</p>
-                <p className="text-xs text-green-200 mt-0.5">মানব-পাঠযোগ্য · সূত্র-ভিত্তিক · অফলাইন-কার্যকর Excel</p>
-                <p className="text-[10px] text-green-300 mt-1">UUID-এর বদলে নাম · চলমান ব্যালেন্স সূত্র · ২০টি হিসাব শিট</p>
-              </div>
+        {/* ── BACKUP 1: Excel হিসাব রিপোর্ট ──────────────────────────────── */}
+        <div className="rounded-2xl overflow-hidden shadow-md border border-green-200">
+          {/* Card header */}
+          <div className="bg-green-700 px-4 py-3 flex items-center gap-3">
+            <span className="text-2xl">📒</span>
+            <div className="flex-1">
+              <p className="text-white font-extrabold text-sm">ব্যাকআপ ১ — হিসাব রিপোর্ট (Excel)</p>
+              <p className="text-green-200 text-[11px]">মানব-পাঠযোগ্য · বাংলা হেডিং · চলমান ব্যালেন্স সূত্র</p>
+            </div>
+          </div>
+
+          <div className="bg-white px-4 py-3 space-y-3">
+
+            {/* What's inside */}
+            <div className="bg-green-50 rounded-xl px-3 py-2.5 space-y-1">
+              <p className="text-[11px] font-bold text-green-800 mb-1">এই ব্যাকআপে থাকবে:</p>
+              {[
+                'নগদ বই + ব্যাংক বই (চলমান ব্যালেন্স সূত্র সহ)',
+                'ক্রয় ও বিক্রয় রেজিস্টার — নাম সহ',
+                'সরবরাহকারী ও ক্রেতা লেজার',
+                'পণ্য ও কাঁচামাল মজুদ',
+                'উৎপাদন, ভাট্টি, মজুরি, পরিবহন, খরচ',
+                'ঋণ, সম্পদ, অমীমাংসিত দর, মাস্টার ডেটা',
+              ].map((t, i) => (
+                <p key={i} className="text-[11px] text-green-700">✓ {t}</p>
+              ))}
             </div>
 
-            {/* Date range picker */}
-            <div className="bg-white/10 rounded-xl p-3 mb-4 space-y-2">
-              <p className="text-xs font-semibold text-green-100 mb-2">সময়কাল নির্বাচন করুন</p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {DATE_RANGES.map(r => (
-                  <button
-                    key={r.key}
-                    onClick={() => setWaRange(r.key)}
-                    className={`text-[11px] font-semibold py-1.5 rounded-lg transition-colors ${waRange === r.key ? 'bg-white text-green-800' : 'bg-white/20 text-green-100 active:bg-white/30'}`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
+            {/* Access gate */}
+            {!isSuperAdmin ? (
+              <div className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 flex items-center gap-2">
+                <span className="text-lg">🔒</span>
+                <p className="text-xs text-gray-500">শুধুমাত্র অ্যাডমিন ব্যবহার করতে পারবেন</p>
               </div>
-              {waRange === 'custom' && (
-                <div className="grid grid-cols-2 gap-2 mt-2">
-                  <div>
-                    <label className="text-[10px] text-green-200 block mb-1">শুরুর তারিখ</label>
-                    <input type="date" value={waDateFrom} onChange={e => setWaDateFrom(e.target.value)}
-                      className="w-full text-xs bg-white/20 text-white rounded-lg px-2 py-1.5 border border-white/30 focus:outline-none" />
+            ) : (
+              <>
+                {/* Date range */}
+                <div>
+                  <p className="text-xs font-semibold text-gray-600 mb-2">সময়কাল</p>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {DATE_RANGES.map(r => (
+                      <button
+                        key={r.key}
+                        onClick={() => setWaRange(r.key)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                          waRange === r.key
+                            ? 'bg-green-700 text-white border-green-700'
+                            : 'bg-white text-gray-600 border-gray-200'
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <label className="text-[10px] text-green-200 block mb-1">শেষের তারিখ</label>
-                    <input type="date" value={waDateTo} onChange={e => setWaDateTo(e.target.value)}
-                      className="w-full text-xs bg-white/20 text-white rounded-lg px-2 py-1.5 border border-white/30 focus:outline-none" />
-                  </div>
+                  {waRange === 'custom' && (
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <label className="text-[10px] text-gray-500 block mb-1">শুরু</label>
+                        <input type="date" value={waDateFrom} onChange={e => setWaDateFrom(e.target.value)}
+                          className="w-full text-xs border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-400" />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 block mb-1">শেষ</label>
+                        <input type="date" value={waDateTo} onChange={e => setWaDateTo(e.target.value)}
+                          className="w-full text-xs border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-400" />
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {/* Download button */}
+                <button
+                  onClick={handleWorkingAccounts}
+                  disabled={waStatus === 'loading'}
+                  className="w-full bg-green-700 text-white text-sm font-bold py-3 rounded-xl active:bg-green-800 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {waStatus === 'loading' && (
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  )}
+                  {btnLabel(waStatus, '📥 Excel ব্যাকআপ ডাউনলোড', 'তৈরি হচ্ছে…')}
+                </button>
+
+                {/* Progress log */}
+                {waLog.length > 0 && (
+                  <div className="bg-gray-900 rounded-xl p-3 max-h-32 overflow-y-auto">
+                    {waLog.map((line, i) => (
+                      <p key={i} className="text-[10px] text-green-300 font-mono leading-relaxed">{line}</p>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* ── BACKUP 2: পুনরুদ্ধারযোগ্য JSON ────────────────────────────── */}
+        <div className="rounded-2xl overflow-hidden shadow-md border border-blue-200">
+          {/* Card header */}
+          <div className="bg-blue-800 px-4 py-3 flex items-center gap-3">
+            <span className="text-2xl">🗄️</span>
+            <div className="flex-1">
+              <p className="text-white font-extrabold text-sm">ব্যাকআপ ২ — পুনরুদ্ধারযোগ্য (JSON)</p>
+              <p className="text-blue-200 text-[11px]">সব টেবিলের কাঁচা ডেটা · /admin/import দিয়ে পুনরায় চালু করুন</p>
+            </div>
+          </div>
+
+          <div className="bg-white px-4 py-3 space-y-3">
+
+            {/* What's inside */}
+            <div className="bg-blue-50 rounded-xl px-3 py-2.5 space-y-1">
+              <p className="text-[11px] font-bold text-blue-800 mb-1">এই ব্যাকআপে থাকবে:</p>
+              {[
+                'সমস্ত লেনদেন (মুছে ফেলাসহ) — পূর্ণ রেকর্ড',
+                'সমস্ত পক্ষ, পণ্য, কাঁচামাল, হিসাব',
+                'উৎপাদন, ভাট্টি, হাজিরা, শ্রমিক',
+                'ঋণ, সম্পদ, ট্রিপ, বাইরের শ্রম',
+                'UUID সহ — সম্পূর্ণ পুনরায় আমদানি করা যাবে',
+              ].map((t, i) => (
+                <p key={i} className="text-[11px] text-blue-700">✓ {t}</p>
+              ))}
+              <p className="text-[10px] text-blue-500 mt-1 pt-1 border-t border-blue-100">
+                ⚠ এই ফাইল সংরক্ষিত রাখুন। /admin/import থেকে যেকোনো সময় পুনরুদ্ধার করা যাবে।
+              </p>
             </div>
 
+            {/* Download button */}
             <button
-              onClick={handleWorkingAccounts}
-              disabled={waStatus === 'loading'}
-              className="w-full bg-white text-green-800 text-sm font-bold py-3 rounded-xl active:opacity-80 disabled:opacity-50 flex items-center justify-center"
+              onClick={handleRestorableBackup}
+              disabled={jsonStatus === 'loading'}
+              className="w-full bg-blue-800 text-white text-sm font-bold py-3 rounded-xl active:bg-blue-900 disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {waStatus === 'loading' && <span className="w-4 h-4 border-2 border-green-700 border-t-transparent rounded-full animate-spin mr-2" />}
-              {waStatus === 'loading' ? 'তৈরি হচ্ছে…'
-                : waStatus === 'done'  ? '✓ ডাউনলোড সম্পন্ন'
-                : waStatus === 'error' ? '✗ ত্রুটি — আবার চেষ্টা করুন'
-                : '📥 ব্যবহারযোগ্য হিসাব ব্যাকআপ ডাউনলোড'}
+              {jsonStatus === 'loading' && (
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              )}
+              {btnLabel(jsonStatus, '📥 পুনরুদ্ধারযোগ্য ব্যাকআপ ডাউনলোড', 'সংগ্রহ হচ্ছে…')}
             </button>
 
-            {/* Working accounts progress log */}
-            {waLog.length > 0 && (
-              <div className="mt-3 bg-black/30 rounded-xl p-3 max-h-36 overflow-y-auto">
-                {waLog.map((line, i) => (
-                  <p key={i} className="text-[10px] text-green-200 font-mono leading-relaxed">{line}</p>
+            {/* Import link */}
+            <button
+              onClick={() => navigate('/admin/import')}
+              className="w-full border border-blue-300 text-blue-700 text-sm font-semibold py-2.5 rounded-xl active:bg-blue-50 flex items-center justify-center gap-2"
+            >
+              <span>📤</span>
+              <span>ব্যাকআপ থেকে পুনরুদ্ধার করুন</span>
+            </button>
+
+            {/* Progress log */}
+            {jsonLog.length > 0 && (
+              <div className="bg-gray-900 rounded-xl p-3 max-h-32 overflow-y-auto">
+                {jsonLog.map((line, i) => (
+                  <p key={i} className="text-[10px] text-blue-300 font-mono leading-relaxed">{line}</p>
                 ))}
               </div>
             )}
+          </div>
+        </div>
 
-            <div className="mt-3 bg-white/10 rounded-xl p-3 space-y-1">
-              <p className="text-[10px] text-green-200 font-semibold">এই ব্যাকআপে থাকবে:</p>
-              {['নগদ বই + ব্যাংক বই (চলমান ব্যালেন্স সূত্র সহ)',
-                'ক্রয় ও বিক্রয় রেজিস্টার — সরবরাহকারী/ক্রেতার নাম সহ',
-                'সরবরাহকারী ও ক্রেতা লেজার',
-                'পণ্য ও কাঁচামাল মজুদ',
-                'উৎপাদন লগ, ভাট্টি, সাপ্তাহিক মজুরি',
-                'পরিবহন, বাইরের শ্রমিক, খরচ, ঋণ, সম্পদ',
-                'আমদানির জন্য মেটাডেটা শিট',
-              ].map((t, i) => <p key={i} className="text-[10px] text-green-100">✓ {t}</p>)}
+        {/* ── Advanced: Individual table exports (collapsed) ────────────── */}
+        <div className="rounded-2xl border border-gray-200 overflow-hidden">
+          <button
+            onClick={() => setShowAdvanced(v => !v)}
+            className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 active:bg-gray-100"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🔧</span>
+              <div className="text-left">
+                <p className="text-sm font-bold text-gray-700">উন্নত — একক টেবিল এক্সপোর্ট</p>
+                <p className="text-xs text-gray-400">প্রতিটি টেবিল আলাদাভাবে Excel বা CSV হিসেবে নামান</p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center gap-3">
-            <span className="text-2xl">🔒</span>
-            <div>
-              <p className="text-sm font-bold text-green-800">ব্যবহারযোগ্য হিসাব ব্যাকআপ</p>
-              <p className="text-xs text-green-600 mt-0.5">শুধুমাত্র অ্যাডমিন ব্যবহার করতে পারবেন</p>
-            </div>
-          </div>
-        )}
+            <svg
+              className={`w-5 h-5 text-gray-400 transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
+              fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
 
-        {/* Full backup card */}
-        <div className="bg-gradient-to-br from-blue-700 to-blue-900 rounded-2xl p-5 text-white shadow-lg">
-          <div className="flex items-start gap-3 mb-4">
-            <span className="text-3xl">📦</span>
-            <div>
-              <p className="text-base font-bold">Raw ডেটা / সিস্টেম ব্যাকআপ</p>
-              <p className="text-xs text-blue-200 mt-0.5">কাঁচা ডেটা + গণনা করা ভিউ + পুনরুদ্ধারযোগ্য ফরম্যাট</p>
-              {totalRecords !== null && <p className="text-xs text-blue-300 mt-0.5">মোট রেকর্ড: {totalRecords.toLocaleString()}</p>}
-            </div>
-          </div>
-          {viewErrors.length > 0 && (
-            <div className="bg-yellow-500/20 rounded-xl px-3 py-2 mb-3">
-              <p className="text-xs text-yellow-100">⚠ নিচের views লোড হয়নি (SQL grants দরকার): {viewErrors.join(', ')}</p>
+          {showAdvanced && (
+            <div className="divide-y divide-gray-100">
+              {RAW_TABLES.map(def => {
+                const exSt = (rowStatus[def.key + 'excel'] ?? 'idle') as Status
+                const csvSt = (rowStatus[def.key + 'csv']  ?? 'idle') as Status
+                return (
+                  <div key={def.key} className="flex items-center gap-3 px-4 py-2.5 bg-white">
+                    <p className="flex-1 text-sm text-gray-700 font-medium truncate">{def.label}</p>
+                    <div className="flex gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => handleRowExport(def, 'excel')}
+                        disabled={exSt === 'loading'}
+                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg border flex items-center gap-1 ${
+                          exSt === 'done'    ? 'border-green-400 bg-green-50 text-green-700'
+                          : exSt === 'error' ? 'border-red-300 text-red-600'
+                          : 'border-green-300 text-green-700 active:bg-green-50'
+                        } disabled:opacity-50`}
+                      >
+                        {exSt === 'loading' ? <span className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" /> : null}
+                        {exSt === 'done' ? '✓' : '📊 XLS'}
+                      </button>
+                      <button
+                        onClick={() => handleRowExport(def, 'csv')}
+                        disabled={csvSt === 'loading'}
+                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg border flex items-center gap-1 ${
+                          csvSt === 'done'    ? 'border-green-400 bg-green-50 text-green-700'
+                          : csvSt === 'error' ? 'border-red-300 text-red-600'
+                          : 'border-gray-300 text-gray-600 active:bg-gray-50'
+                        } disabled:opacity-50`}
+                      >
+                        {csvSt === 'loading' ? <span className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin" /> : null}
+                        {csvSt === 'done' ? '✓' : '📄 CSV'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           )}
-          <button
-            onClick={handleFullBackup}
-            disabled={fullStatus === 'loading'}
-            className="w-full bg-white text-blue-800 text-sm font-bold py-3 rounded-xl active:opacity-80 disabled:opacity-50 flex items-center justify-center"
-          >
-            {statusIcon(fullStatus)}
-            {fullStatus === 'loading' ? 'প্রক্রিয়া চলছে…'
-              : fullStatus === 'done'  ? 'ডাউনলোড সম্পন্ন'
-              : fullStatus === 'error' ? 'ত্রুটি — আবার চেষ্টা করুন'
-              : '📥 সম্পূর্ণ ব্যাকআপ ডাউনলোড'}
-          </button>
         </div>
 
-        {/* Template + Import row */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => { setTemplateStatus('loading'); try { exportImportTemplate(); setTemplateStatus('done'); setTimeout(() => setTemplateStatus('idle'), 2500) } catch { setTemplateStatus('error') } }}
-            disabled={templateStatus === 'loading'}
-            className="bg-white border border-indigo-200 rounded-2xl p-4 text-left shadow-sm active:bg-indigo-50 disabled:opacity-50"
-          >
-            <p className="text-lg mb-1">📋</p>
-            <p className="text-xs font-bold text-indigo-700">{templateStatus === 'done' ? '✓ ডাউনলোড হয়েছে' : 'আমদানি টেমপ্লেট'}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">খালি Excel ফর্ম</p>
-          </button>
-          <button
-            onClick={() => navigate('/admin/import')}
-            className="bg-white border border-green-200 rounded-2xl p-4 text-left shadow-sm active:bg-green-50"
-          >
-            <p className="text-lg mb-1">📤</p>
-            <p className="text-xs font-bold text-green-700">ডেটা আমদানি</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Excel / CSV আপলোড</p>
-          </button>
-        </div>
-
-        {/* Activity log */}
-        {log.length > 0 && (
-          <div className="bg-gray-900 rounded-2xl p-4">
-            <p className="text-xs text-gray-400 font-semibold mb-2 uppercase tracking-wide">প্রক্রিয়া লগ</p>
-            <div className="space-y-0.5 max-h-44 overflow-y-auto">
-              {log.map((line, i) => (
-                <p key={i} className="text-[11px] text-green-300 font-mono">{line}</p>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Individual tables */}
-        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest px-0.5">পৃথক টেবিল এক্সপোর্ট</p>
-        <div className="space-y-2.5">
-          {RAW_TABLES.map(def => {
-            const exSt = (rowStatus[def.key + 'excel'] ?? 'idle') as Status
-            const csvSt = (rowStatus[def.key + 'csv'] ?? 'idle') as Status
-            return (
-              <div key={def.key} className="bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-3 flex items-center gap-3">
-                <p className="flex-1 text-sm font-semibold text-gray-700 truncate">{def.label}</p>
-                <div className="flex gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => handleRowExport(def, 'excel')}
-                    disabled={exSt === 'loading'}
-                    className={`border text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center ${exSt === 'done' ? 'border-green-500 bg-green-50 text-green-700' : exSt === 'error' ? 'border-red-400 text-red-600' : 'border-green-400 text-green-700 active:bg-green-50'} disabled:opacity-50`}
-                  >
-                    {statusIcon(exSt)}{exSt === 'done' ? '✓' : '📊'}
-                  </button>
-                  <button
-                    onClick={() => handleRowExport(def, 'csv')}
-                    disabled={csvSt === 'loading'}
-                    className={`border text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center ${csvSt === 'done' ? 'border-green-500 bg-green-50 text-green-700' : csvSt === 'error' ? 'border-red-400 text-red-600' : 'border-gray-300 text-gray-600 active:bg-gray-50'} disabled:opacity-50`}
-                  >
-                    {statusIcon(csvSt)}{csvSt === 'done' ? '✓' : '📄'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Limitations */}
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
-          <p className="text-xs font-bold text-amber-800 mb-2">ℹ বর্তমান সীমাবদ্ধতা</p>
-          {[
-            'স্বয়ংক্রিয় শিডিউলড ব্যাকআপ: Supabase Edge Function প্রয়োজন',
-            'ডেটাবেস-স্তরের ব্যাকআপ: Supabase Dashboard → Settings → Database Backups',
-            'সংযুক্ত ফাইল/ছবি: Supabase Storage থেকে আলাদা ডাউনলোড করুন',
-            'ZIP ব্যাকআপ: এখনো বাস্তবায়িত হয়নি',
-          ].map((t, i) => <p key={i} className="text-xs text-amber-700">• {t}</p>)}
+        {/* ── Info note ─────────────────────────────────────────────────── */}
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 space-y-1">
+          <p className="text-xs font-bold text-amber-800">ℹ নির্দেশিকা</p>
+          <p className="text-xs text-amber-700">• ব্যাকআপ ১ (Excel) — অফলাইনে দেখার ও বোঝার জন্য।</p>
+          <p className="text-xs text-amber-700">• ব্যাকআপ ২ (JSON) — সিস্টেম পুনরায় চালু করার জন্য।</p>
+          <p className="text-xs text-amber-700">• ছবি/ফাইল: Supabase Storage থেকে আলাদা নামান।</p>
+          <p className="text-xs text-amber-700">• ডাটাবেজ-স্তরের ব্যাকআপ: Supabase Dashboard → Database Backups।</p>
         </div>
 
       </div>
