@@ -86,7 +86,7 @@ export default function CustomerDiary({ partyId }: CustomerDiaryProps) {
     // ── Load transactions ────────────────────────────────────────────────────
     const { data: txns } = await supabase
       .from('transactions')
-      .select('id, txn_no, entry_date, entry_type, amount_input, qty_out_kg, qty_in_kg, rate_status, description, rate, discount, product_id, products(size)')
+      .select('id, txn_no, entry_date, entry_type, amount_input, qty_out_kg, qty_in_kg, rate_status, description, rate, discount, product_id, products(name, size, type)')
       .eq('party_id', partyId)
       .eq('is_deleted', false)
       .order('entry_date', { ascending: false })
@@ -127,9 +127,28 @@ export default function CustomerDiary({ partyId }: CustomerDiaryProps) {
       if (!eventType) continue
 
       const cfg = EVENT_CONFIG[eventType]
-      const size = (t.products as { size?: string } | null)?.size
+      const prod = t.products as { name?: string; size?: string; type?: string } | null
+      const size = prod?.size
+      const prodType = prod?.type   // e.g. 'gi_wire', 'black_wire', 'jhar_wire'
+
+      // Human-readable wire type label for disambiguation
+      const TYPE_SHORT: Record<string, string> = {
+        gi_wire:          'GI',
+        black_wire:       'BW',
+        black_wire_pora:  'BW(পোড়া)',
+        jhar_wire:        'ইলেক্ট্রো',
+        scrap:            'স্ক্র্যাপ',
+      }
+      const typeLabel = prodType ? TYPE_SHORT[prodType] ?? prodType : null
+
       let title = cfg.label
-      if (qty) title += ` — ${size ? `#${size} · ` : ''}${qty} KG`
+      if (qty) {
+        // Show: বিক্রয় — GI #16 · 1000 KG  or  বিক্রয় — ইলেক্ট্রো #16 · 1000 KG
+        const parts: string[] = []
+        if (typeLabel) parts.push(typeLabel)
+        if (size) parts.push(`#${size}`)
+        title += ` — ${parts.length ? parts.join(' ') + ' · ' : ''}${qty} KG`
+      }
       if (t.rate_status === 'pending') title += ' (রেট বাকি)'
 
       events.push({
