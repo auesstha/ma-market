@@ -753,3 +753,47 @@ GRANT EXECUTE ON FUNCTION fn_cash_cheque(uuid,date,numeric,uuid,text,text,uuid) 
 GRANT EXECUTE ON FUNCTION fn_clear_cheque(uuid,date,numeric,uuid,text,text,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION fn_bounce_cheque(uuid,date,text,uuid)            TO authenticated;
 GRANT EXECUTE ON FUNCTION fn_recover_cheque_cash(uuid,date,numeric,uuid,text,text,uuid) TO authenticated;
+
+-- ── soft_delete_transaction ───────────────────────────────────────────────────
+-- SECURITY DEFINER — bypasses RLS UPDATE restrictions entirely.
+-- Only super_admin can call. Idempotent. Writes immutable audit record.
+-- =============================================================================
+CREATE OR REPLACE FUNCTION soft_delete_transaction(p_txn_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_txn_no     text;
+  v_is_deleted bool;
+BEGIN
+  IF NOT fn_is_super_admin(auth.uid()) THEN
+    RAISE EXCEPTION 'শুধুমাত্র সুপার অ্যাডমিন এন্ট্রি মুছতে পারবেন।';
+  END IF;
+
+  SELECT txn_no, is_deleted INTO v_txn_no, v_is_deleted
+    FROM transactions WHERE id = p_txn_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'এন্ট্রি পাওয়া যায়নি: %', p_txn_id;
+  END IF;
+
+  -- Idempotent: already deleted → no-op
+  IF v_is_deleted THEN RETURN; END IF;
+
+  UPDATE transactions
+     SET is_deleted = true,
+         deleted_by = auth.uid(),
+         deleted_at = now(),
+         updated_by = auth.uid(),
+         updated_at = now()
+   WHERE id = p_txn_id;
+
+  INSERT INTO audit_log (performed_by, action, target_table, target_id, new_value, note)
+  VALUES (auth.uid(), 'soft_delete_txn', 'transactions', p_txn_id,
+    jsonb_build_object('is_deleted', true, 'txn_no', v_txn_no),
+    v_txn_no || ' সুপার অ্যাডমিন কর্তৃক মুছে ফেলা হয়েছে');
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION soft_delete_transaction(uuid) TO authenticated;
