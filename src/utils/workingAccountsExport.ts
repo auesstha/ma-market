@@ -429,21 +429,8 @@ export async function exportWorkingAccounts(
     return (data ?? []) as T[]
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async function fetchTable<T = Record<string, any>>(table: string, label: string, filter?: Record<string, unknown>): Promise<T[]> {
-    log(`📋 ${label}…`)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let q = supabase.from(table).select('*') as any
-    if (filter) {
-      for (const [col, val] of Object.entries(filter)) q = q.eq(col, val)
-    }
-    const { data, error } = await q
-    if (error) { log(`⚠ ${label}: ${error.message}`); return [] }
-    log(`✓ ${label}: ${(data ?? []).length} সারি`)
-    return (data ?? []) as T[]
-  }
 
-  // ── Fetch all data ──────────────────────────────────────────────────────────
+// ── Fetch all data ──────────────────────────────────────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [cashbook, suppLedger, custLedger, productStock, weeklyPayroll,
          prodDaily, pendingRates,
