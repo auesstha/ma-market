@@ -240,148 +240,6 @@ function buildProductStockSheet(wb: XLSX.WorkBook, rows: Record<string, any>[]) 
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildProductionSheet(wb: XLSX.WorkBook, rows: Record<string, any>[]) {
-  const data = rows.map((r, i): Row => [
-    i + 1,
-    fmt(r.entry_date),
-    r.product_name ?? '',
-    r.product_type ?? '',
-    r.source_product_name ?? '',
-    num(r.output_kg),
-    num(r.bw_used_kg),
-    num(r.lead_kg),
-    num(r.coating_used_kg),
-    num(r.bw_cost),
-    num(r.lead_cost),
-    num(r.zinc_cost),
-    num(r.total_production_cost),
-    r.output_kg > 0 ? +(num(r.total_production_cost) / num(r.output_kg)).toFixed(2) : null,
-    r.note ?? '',
-  ])
-  makeSheet(wb, 'উৎপাদন', [
-    'ক্রমিক', 'তারিখ', 'পণ্য', 'ধরন', 'উৎস বিডব্লিউ',
-    'আউটপুট (কেজি)', 'বিডব্লিউ ব্যবহার (কেজি)', 'সীসা (কেজি)', 'জিংক আবরণ (কেজি)',
-    'বিডব্লিউ খরচ ৳', 'সীসা খরচ ৳', 'জিংক খরচ ৳', 'মোট উৎপাদন খরচ ৳',
-    'প্রতি কেজি খরচ ৳', 'মন্তব্য',
-  ], data)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildWeeklyWagesSheet(wb: XLSX.WorkBook, rows: Record<string, any>[]) {
-  const data = rows.map((r, i): Row => [
-    i + 1,
-    fmt(r.week_start),
-    fmt(r.week_end),
-    r.worker_name ?? '',
-    r.designation ?? '',
-    r.team ?? '',
-    num(r.salary),
-    num(r.daily_rate),
-    num(r.work_days_per_week),
-    num(r.days_worked),
-    num(r.friday_extra_days),
-    num(r.bonus),
-    num(r.weekly_bill),
-    num(r.cash_paid),
-    num(r.advance_given),
-    num(r.balance),
-  ])
-  makeSheet(wb, 'সাপ্তাহিক_মজুরি', [
-    'ক্রমিক', 'সপ্তাহ শুরু', 'সপ্তাহ শেষ', 'শ্রমিকের নাম', 'পদবি', 'দল',
-    'সাপ্তাহিক বেতন ৳', 'দৈনিক হার ৳', 'কর্মদিবস/সপ্তাহ', 'কাজের দিন', 'শুক্রবার অতিরিক্ত', 'বোনাস ৳',
-    'বিল ৳', 'নগদ প্রদান ৳', 'অগ্রিম ৳', 'বকেয়া ৳',
-  ], data)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildOutsideLabourSheet(wb: XLSX.WorkBook, bills: Record<string, any>[]) {
-  const data = bills.map((r, i): Row => [
-    i + 1,
-    fmt(r.entry_date),
-    r.party_name ?? '',
-    r.work_description ?? '',
-    num(r.days) || null,
-    num(r.rate)  || null,
-    num(r.lump_sum) || null,
-    r.lump_sum > 0 ? num(r.lump_sum) : +(num(r.days) * num(r.rate)).toFixed(2),
-    r.cost_center_name ?? '',
-  ])
-  makeSheet(wb, 'বাইরের_শ্রমিক', [
-    'ক্রমিক', 'তারিখ', 'শ্রমিক/প্রতিষ্ঠান', 'কাজের বিবরণ',
-    'দিন', 'হার ৳', 'একক পরিমাণ ৳', 'বিল ৳', 'বিভাগ',
-  ], data)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildTripsSheet(wb: XLSX.WorkBook, trips: Record<string, any>[]) {
-  const data = trips.map((r, i): Row => [
-    i + 1,
-    fmt(r.entry_date),
-    r.driver_name ?? '',
-    r.vehicle ?? '',
-    r.from_location ?? '',
-    r.to_location ?? '',
-    r.goods ?? '',
-    num(r.weight_kg) || null,
-    num(r.trip_count),
-    num(r.fare_per_trip),
-    +(num(r.trip_count) * num(r.fare_per_trip)).toFixed(2),
-    r.cost_center_name ?? '',
-  ])
-  makeSheet(wb, 'পরিবহন', [
-    'ক্রমিক', 'তারিখ', 'চালক', 'গাড়ি',
-    'রওনা', 'গন্তব্য', 'পণ্য', 'ওজন (কেজি)',
-    'ট্রিপ সংখ্যা', 'প্রতি ট্রিপ ভাড়া ৳', 'মোট ভাড়া ৳', 'বিভাগ',
-  ], data)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildExpensesSheet(wb: XLSX.WorkBook, txns: Record<string, any>[]) {
-  const expenseTypes = ['expense', 'maintenance_expense', 'other_expense', 'other_payment']
-  const rows = txns
-    .filter(t => expenseTypes.includes(t.entry_type))
-    .map((t, i): Row => [
-      i + 1,
-      fmt(t.entry_date),
-      t.txn_no ?? '',
-      txnLabel(t.entry_type),
-      t.expense_item_name ?? '',
-      t.pl_group ?? '',
-      t.party_name ?? '',
-      num(t.net_amount),
-      t.account_name ?? (t.payment_account_id ? '' : 'বাকি'),
-      t.cost_center_name ?? '',
-      t.description ?? '',
-    ])
-  makeSheet(wb, 'খরচ_রেজিস্টার', [
-    'ক্রমিক', 'তারিখ', 'ভাউচার নং', 'ধরন', 'খরচের আইটেম', 'পি&এল গ্রুপ',
-    'পক্ষ', 'পরিমাণ ৳', 'হিসাব', 'বিভাগ', 'বিবরণ',
-  ], rows)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function buildLoansSheet(wb: XLSX.WorkBook, loans: Record<string, any>[]) {
-  const data = loans.map((r, i): Row => [
-    i + 1,
-    r.reference_id ?? '',
-    r.loan_type ?? '',
-    r.party_name ?? '',
-    num(r.principal),
-    num(r.interest_rate) || null,
-    r.start_date ? fmt(r.start_date) : '',
-    num(r.total_repaid),
-    num(r.outstanding),
-    r.status ?? '',
-    r.notes ?? '',
-  ])
-  makeSheet(wb, 'ঋণ', [
-    'ক্রমিক', 'রেফারেন্স', 'ঋণের ধরন', 'পক্ষ',
-    'মূলধন ৳', 'সুদের হার', 'শুরুর তারিখ',
-    'পরিশোধিত ৳', 'বকেয়া ৳', 'অবস্থা', 'মন্তব্য',
-  ], data)
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function buildPendingRatesSheet(wb: XLSX.WorkBook, rows: Record<string, any>[]) {
   const data = rows.map((r, i): Row => [
     i + 1,
@@ -432,27 +290,13 @@ export async function exportWorkingAccounts(
 
 // ── Fetch all data ──────────────────────────────────────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [cashbook, suppLedger, custLedger, productStock, weeklyPayroll,
-         prodDaily, pendingRates,
-         loans,
-         outsideLabourBills, trips,
-        ] = await Promise.all([
+  const [cashbook, suppLedger, custLedger, productStock, pendingRates] = await Promise.all([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchView<Record<string, any>>('v_cashbook',         'ক্যাশবুক', q => q.eq('is_deleted', false).order('entry_date', { ascending: true }).order('txn_no', { ascending: true })),
     fetchView('v_supplier_ledger', 'সরবরাহকারী লেজার'),
     fetchView('v_customer_ledger', 'ক্রেতা লেজার'),
     fetchView('v_product_stock',   'পণ্য মজুদ'),
-    fetchView('v_weekly_payroll',  'সাপ্তাহিক মজুরি'),
-    fetchView('v_production_daily','দৈনিক উৎপাদন'),
     fetchView('v_pending_rates',   'অমীমাংসিত দর'),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (async () => { log('📋 ঋণ…'); const { data, error } = await supabase.from('v_loan_outstanding').select('*'); if (error) { log(`⚠ ঋণ: ${error.message}`); return [] }; log(`✓ ঋণ: ${(data??[]).length}`); return data as Record<string, any>[] })(),
-    // outside_labour_bills with party + cost_center names
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (async () => { log('📋 বাইরের শ্রমিক বিল…'); const { data, error } = await supabase.from('outside_labour_bills').select('*, party:parties(name), cost_center:cost_centers(name)'); if (error) { log(`⚠ বাইরের শ্রমিক: ${error.message}`); return [] }; const rows = (data ?? []).map((r: any) => ({ ...r, party_name: r.party?.name, cost_center_name: r.cost_center?.name })); log(`✓ বাইরের শ্রমিক: ${rows.length}`); return rows })(),
-    // trips with driver + cost_center names
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (async () => { log('📋 ট্রিপ…'); const { data, error } = await supabase.from('trips').select('*, driver:parties(name), cost_center:cost_centers(name)'); if (error) { log(`⚠ ট্রিপ: ${error.message}`); return [] }; const rows = (data ?? []).map((r: any) => ({ ...r, driver_name: r.driver?.name, cost_center_name: r.cost_center?.name })); log(`✓ ট্রিপ: ${rows.length}`); return rows })(),
   ])
 
   // ── Build sheets ────────────────────────────────────────────────────────────
@@ -468,18 +312,6 @@ export async function exportWorkingAccounts(
   buildCustomerLedgerSheet(wb, custLedger as Record<string, any>[])
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   buildProductStockSheet(wb, productStock as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildProductionSheet(wb, prodDaily as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildWeeklyWagesSheet(wb, weeklyPayroll as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildOutsideLabourSheet(wb, outsideLabourBills as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildTripsSheet(wb, trips as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildExpensesSheet(wb, cashbook as Record<string, any>[])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildLoansSheet(wb, loans as Record<string, any>[])
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   buildPendingRatesSheet(wb, pendingRates as Record<string, any>[])
 
