@@ -305,10 +305,12 @@ export default function SmartSalesForm() {
     setError(null); setSaving(true)
     try {
       // Insert one sale transaction per line
-      // For sales-entry-only staff: always rate_pending, no rate value
+      // Staff submissions go to pending_approval; admin/super_admin post directly
+      const isAdminSubmitter = profile.role === 'super_admin' || profile.role === 'admin'
       const rows = filledLines.map(l => ({
         entry_date:         entryDate,
         entry_type:         'sale',
+        status:             isAdminSubmitter ? 'posted' : 'pending_approval',
         created_by:         profile.id,
         party_id:           partyId,
         product_id:         l.productId,
@@ -356,7 +358,12 @@ export default function SmartSalesForm() {
       )
 
       setSuccess(true)
-      setTimeout(() => navigate(isSalesEntryOnly ? '/my-sales' : '/ledger/customer/' + partyId), 1400)
+      const dest = isSalesEntryOnly
+        ? '/my-sales'
+        : isAdminSubmitter
+          ? '/ledger/customer/' + partyId
+          : '/ledger/customers'  // pending_approval — ledger won't show it yet
+      setTimeout(() => navigate(dest), 1800)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'সংরক্ষণ ব্যর্থ হয়েছে')
       setShowConfirm(false)
@@ -517,7 +524,7 @@ export default function SmartSalesForm() {
             {saving
               ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               : success
-                ? <><svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> {isSalesEntryOnly ? 'জমা দেওয়া হয়েছে' : 'সংরক্ষিত'}</>
+                ? <><svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> {isSalesEntryOnly ? 'জমা দেওয়া হয়েছে' : 'অনুমোদনের অপেক্ষায়'}</>
                 : isSalesEntryOnly ? `জমা দিন — ${filledLines.length}টি পণ্য` : `সেভ করুন — ${filledLines.length}টি পণ্য`}
           </button>
         </div>

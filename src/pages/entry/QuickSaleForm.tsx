@@ -269,9 +269,11 @@ export default function QuickSaleForm() {
   if (savedInvoice) {
     return (
       <div className="min-h-screen bg-green-50 flex flex-col items-center justify-center px-6 text-center">
-        <div className="text-5xl mb-4">✅</div>
-        <p className="text-lg font-black text-green-800 mb-1">বিক্রয় সংরক্ষিত!</p>
-        <p className="text-sm text-green-600 mb-6">{savedInvoice}</p>
+        <div className="text-5xl mb-4">{isAdmin ? '✅' : '⏳'}</div>
+        <p className="text-lg font-black text-green-800 mb-1">{isAdmin ? 'বিক্রয় সংরক্ষিত!' : 'অনুমোদনের অপেক্ষায়'}</p>
+        <p className="text-sm text-green-600 mb-1">{savedInvoice}</p>
+        {!isAdmin && <p className="text-xs text-amber-600 mb-6">অ্যাডমিন অনুমোদনের পরে লেজারে দেখাবে</p>}
+        {isAdmin && <div className="mb-6" />}
         <div className="space-y-3 w-full max-w-xs">
           <button onClick={() => { setSavedInvoice(null); setShowPartySearch(false) }}
             className="w-full py-3.5 bg-green-600 text-white font-black rounded-2xl active:bg-green-700">

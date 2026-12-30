@@ -207,8 +207,8 @@ export default function ApprovalCenter() {
 
   const isLoading = (id: string, action: string) => actionLoading === id + '_' + action
 
-  // Super Admin exclusive — no other role may access this screen
-  if (profile?.role !== 'super_admin') {
+  // Admin and Super Admin only
+  if (profile?.role !== 'super_admin' && profile?.role !== 'admin') {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-6">
         <div className="text-center">

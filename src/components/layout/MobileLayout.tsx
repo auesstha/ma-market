@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from 'react-router'
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../supabase'
 import { useTheme } from '../../contexts/ThemeContext'
 import DesktopLayout from './DesktopLayout'
 import NotificationCenter from '../NotificationCenter'
@@ -15,7 +16,8 @@ interface NavLink {
   path: string
   icon: string
   module?: string        // hasAnyPermission(module) must be true
-  adminOnly?: boolean    // role must be admin or super_admin
+  adminOnly?: boolean    // role must be super_admin only
+  adminOrSuper?: boolean // role must be admin or super_admin
 }
 interface NavSection {
   header: string
@@ -81,6 +83,7 @@ const DRAWER_SECTIONS: NavSection[] = [
   {
     header: 'অ্যাডমিন',
     links: [
+      { label: 'অনুমোদন কেন্দ্র',  path: '/admin/approvals', icon: '✅', adminOrSuper: true },
       { label: 'ব্যবহারকারী',      path: '/admin/users',   icon: '👥', adminOnly: true },
       { label: 'মাস্টার ডেটা',     path: '/admin/master',  icon: '🗂',  adminOnly: true },
       { label: 'হিসাব স্বাস্থ্য',  path: '/admin/doctor',         icon: '🏥', adminOnly: true },
@@ -204,6 +207,7 @@ export default function MobileLayout({ children }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [isWide, setIsWide] = useState(() => window.innerWidth >= 1024)
   const [notifCount, setNotifCount] = useState(0)
+  const [pendingApprovalCount, setPendingApprovalCount] = useState(0)
 
   const handleUnreadChange = useCallback((count: number) => {
     setNotifCount(count)
@@ -220,6 +224,25 @@ export default function MobileLayout({ children }: Props) {
 
   const { isSuperAdmin } = useAuth()
 
+  // Fetch pending approval count for admin/super_admin
+  const isAdminUser = profile?.role === 'super_admin' || profile?.role === 'admin'
+  useEffect(() => {
+    if (!isAdminUser) return
+    async function fetchPendingCount() {
+      const { count } = await supabase
+        .from('transactions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending_approval')
+        .eq('is_deleted', false)
+      setPendingApprovalCount(count ?? 0)
+    }
+    fetchPendingCount()
+    const channel = supabase.channel('pending-approval-badge')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, fetchPendingCount)
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [isAdminUser])
+
   function tabVisible(path: string): boolean {
     if (path === '/dashboard') return true
     const modules = TAB_MODULES[path] ?? []
@@ -228,8 +251,9 @@ export default function MobileLayout({ children }: Props) {
   }
 
   function linkVisible(link: NavLink): boolean {
-    if (link.adminOnly) return isSuperAdmin   // admin-only links → super_admin only
-    if (!link.module) return true             // always visible (dashboard, tasks)
+    if (link.adminOnly) return isSuperAdmin        // super_admin only
+    if (link.adminOrSuper) return isAdminUser      // admin or super_admin
+    if (!link.module) return true
     return hasAnyPermission(link.module)
   }
 
@@ -400,7 +424,12 @@ export default function MobileLayout({ children }: Props) {
                                 : 'text-green-200 active:bg-green-800 active:text-white'
                             }`}>
                             <span className="text-base w-5 text-center flex-shrink-0">{link.icon}</span>
-                            <span className="text-left leading-tight">{link.label}</span>
+                            <span className="text-left leading-tight flex-1">{link.label}</span>
+                            {link.path === '/admin/approvals' && pendingApprovalCount > 0 && (
+                              <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                                {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
+                              </span>
+                            )}
                           </button>
                         )
                       })}
