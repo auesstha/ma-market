@@ -277,7 +277,8 @@ export default function SmartSalesForm() {
     if (!partyId)     return 'ক্রেতা নির্বাচন করুন'
     if (filledLines.length === 0) return 'কমপক্ষে একটি পণ্যের পরিমাণ দিন'
     for (const l of filledLines) {
-      if (!isSalesEntryOnly && !l.ratePending && !l.rate) {
+      // Only admin/super_admin are required to enter a rate or mark pending
+      if (isAdmin && !l.ratePending && !l.rate) {
         const _prod = products.find(p => p.id === l.productId)
         const pName = _prod ? resolveName(_prod, entryLanguage) : ''
         return `"${pName}" — রেট দিন অথবা "রেট বাকি" চেক করুন`
@@ -316,9 +317,9 @@ export default function SmartSalesForm() {
         product_id:         l.productId,
         qty_in_kg:          0,
         qty_out_kg:         lineKg(l, products),
-        rate:               (!isSalesEntryOnly && !l.ratePending && l.rate) ? parseFloat(l.rate) : null,
-        discount:           isSalesEntryOnly ? 0 : (parseFloat(l.discount) || 0),
-        rate_status:        (isSalesEntryOnly || l.ratePending) ? 'pending' : 'confirmed',
+        rate:               (isAdmin && !l.ratePending && l.rate) ? parseFloat(l.rate) : null,
+        discount:           isAdmin ? (parseFloat(l.discount) || 0) : 0,
+        rate_status:        (!isAdmin || l.ratePending) ? 'pending' : 'confirmed',
         payment_account_id: null,     // credit; collection recorded separately below
         description:        description || null,
         reference:          invoiceNo,
@@ -738,8 +739,8 @@ export default function SmartSalesForm() {
                     </div>
                   )}
 
-                  {/* Rate + discount — hidden for sales-entry-only staff */}
-                  {!isSalesEntryOnly && (
+                  {/* Rate + discount — admin/super_admin only */}
+                  {isAdmin && (
                     <>
                       <div className="grid grid-cols-2 gap-2 mb-2">
                         <div>
@@ -774,9 +775,9 @@ export default function SmartSalesForm() {
                         {Math.floor(kg / bkg) > 0 && `${Math.floor(kg / bkg)} বান্ডেল`}
                         {kg % bkg > 0 && ` + ${(kg % bkg).toFixed(1)} KG`}
                         {Math.floor(kg / bkg) === 0 && `${kg} KG`}
-                        {!isSalesEntryOnly && !line.ratePending && line.rate && ` × ৳${line.rate}`}
+                        {isAdmin && !line.ratePending && line.rate && ` × ৳${line.rate}`}
                       </span>
-                      {isSalesEntryOnly
+                      {!isAdmin
                         ? <span className="text-xs font-semibold text-orange-500 bg-orange-50 px-2 py-0.5 rounded-full">রেট বাকি</span>
                         : <span className={`text-sm font-bold ${line.ratePending ? 'text-orange-500' : 'text-green-700'}`}>
                             {line.ratePending ? 'রেট বাকি' : net !== null ? formatBDT(net) : '—'}
@@ -875,7 +876,7 @@ export default function SmartSalesForm() {
                 <p className="text-lg font-black">{totalKg.toLocaleString()}</p>
               </div>
             </div>
-            {!isSalesEntryOnly && (
+            {isAdmin && (
               <div className="border-t border-green-600 pt-3 space-y-1.5">
                 {totalDiscount > 0 && (
                   <div className="flex justify-between text-sm">
@@ -919,9 +920,9 @@ export default function SmartSalesForm() {
           {success
             ? <><svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg> জমা দেওয়া হয়েছে</>
             : filledLines.length > 0
-              ? isSalesEntryOnly
-                ? `অনুমোদনের জন্য জমা দিন — ${filledLines.length}টি পণ্য →`
-                : `পর্যালোচনা করুন — ${formatBDT(grossAmount)} →`
+              ? isAdmin
+                ? `পর্যালোচনা করুন — ${formatBDT(grossAmount)} →`
+                : `অনুমোদনের জন্য জমা দিন — ${filledLines.length}টি পণ্য →`
               : 'পণ্য যোগ করুন'}
         </button>
       </div>

@@ -170,7 +170,7 @@ export default function QuickSaleForm() {
     if (!selectedProduct) return
     const qtyVal = parseFloat(qty)
     if (!qtyVal || qtyVal <= 0) { setError('পরিমাণ দিন'); return }
-    if (!ratePending && (!rate || parseFloat(rate) <= 0)) { setError('রেট দিন অথবা "রেট পরে" বেছে নিন'); return }
+    if (isAdmin && !ratePending && (!rate || parseFloat(rate) <= 0)) { setError('রেট দিন অথবা "রেট পরে" বেছে নিন'); return }
 
     setCart(prev => [...prev, {
       uid:         uid(),
@@ -179,7 +179,7 @@ export default function QuickSaleForm() {
       size:        selectedProduct.size ?? '',
       category,
       qty:         qtyVal,
-      rate:        ratePending ? null : parseFloat(rate),
+      rate:        (!isAdmin || ratePending) ? null : parseFloat(rate),
       discount:    parseFloat(discount) || 0,
     }])
     setError(null)
@@ -438,18 +438,28 @@ export default function QuickSaleForm() {
                     className="text-gray-400 active:text-gray-600">✕</button>
                 </div>
 
-                {/* Rate pending toggle */}
-                <div className="flex items-center gap-2 mb-3">
-                  <button onClick={() => setRatePending(p => !p)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                      ratePending ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-500'
-                    }`}>
-                    {ratePending ? '⏳ রেট পরে' : '💰 রেট এখন'}
-                  </button>
-                  {rateSource && !ratePending && (
-                    <span className="text-[10px] text-gray-400 italic">{rateSource}</span>
-                  )}
-                </div>
+                {/* Rate pending toggle — admin only */}
+                {isAdmin && (
+                  <div className="flex items-center gap-2 mb-3">
+                    <button onClick={() => setRatePending(p => !p)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                        ratePending ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-500'
+                      }`}>
+                      {ratePending ? '⏳ রেট পরে' : '💰 রেট এখন'}
+                    </button>
+                    {rateSource && !ratePending && (
+                      <span className="text-[10px] text-gray-400 italic">{rateSource}</span>
+                    )}
+                  </div>
+                )}
+
+                {/* Staff: show pending notice */}
+                {!isAdmin && (
+                  <div className="flex items-center gap-2 mb-3 bg-orange-50 rounded-xl px-3 py-2">
+                    <span className="text-orange-500 text-sm">⏳</span>
+                    <span className="text-xs text-orange-700 font-semibold">রেট অ্যাডমিন নির্ধারণ করবেন</span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -459,7 +469,7 @@ export default function QuickSaleForm() {
                       placeholder="0"
                       className="w-full text-xl font-black bg-gray-50 border-2 border-gray-200 focus:border-green-400 rounded-xl px-3 py-2.5 outline-none" />
                   </div>
-                  {!ratePending && (
+                  {isAdmin && !ratePending && (
                     <div>
                       <label className="text-xs text-gray-500 font-semibold mb-1 block">রেট (৳/KG)</label>
                       <input type="number" inputMode="decimal"
@@ -470,8 +480,8 @@ export default function QuickSaleForm() {
                   )}
                 </div>
 
-                {/* Amount preview */}
-                {qty && !ratePending && rate && (
+                {/* Amount preview — admin only */}
+                {isAdmin && qty && !ratePending && rate && (
                   <div className="mt-2 text-right text-sm text-green-700 font-black">
                     = {formatBDT(parseFloat(qty) * parseFloat(rate))}
                   </div>
