@@ -586,7 +586,7 @@ export default function CashbookForm() {
           {/* Approval workflow notice for non-super_admin */}
           {profile?.role !== 'super_admin' && (
             <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-blue-800 text-xs">
-              এন্ট্রিটি সুপার অ্যাডমিনের অনুমোদনের জন্য জমা দেওয়া হবে। অনুমোদনের আগে এটি হিসাবে যোগ হবে না।
+              এন্ট্রিটি অনুমোদনের জন্য জমা দেওয়া হবে। অনুমোদনের আগে এটি হিসাবে যোগ হবে না।
             </div>
           )}
 
@@ -709,7 +709,7 @@ export default function CashbookForm() {
         }`}>
           {profile?.role === 'super_admin'
             ? 'এন্ট্রি সংরক্ষিত হয়েছে ✓'
-            : 'এন্ট্রি জমা দেওয়া হয়েছে — সুপার অ্যাডমিনের অনুমোদনের অপেক্ষায় ⏳'}
+            : 'এন্ট্রি জমা দেওয়া হয়েছে — অনুমোদনের অপেক্ষায় ⏳'}
         </div>
       )}
 

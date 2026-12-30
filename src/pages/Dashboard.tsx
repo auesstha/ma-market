@@ -50,7 +50,7 @@ function greeting(name: string) {
   return `${prefix}, ${name}`
 }
 function roleBn(role: string) {
-  if (role === 'super_admin') return 'সুপার অ্যাডমিন'
+  if (role === 'super_admin') return 'অ্যাডমিন'
   if (role === 'admin') return 'অ্যাডমিন'
   return 'স্টাফ'
 }

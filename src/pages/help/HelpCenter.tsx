@@ -69,7 +69,7 @@ export default function HelpCenter() {
         {/* Footer note */}
         <div className="bg-indigo-50 rounded-2xl px-4 py-4 text-center">
           <p className="text-indigo-700 text-sm font-medium">সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন</p>
-          <p className="text-indigo-500 text-xs mt-1">সুপার অ্যাডমিন: au.esstha@gmail.com</p>
+          <p className="text-indigo-500 text-xs mt-1">অ্যাডমিন প্যানেল থেকে সহায়তা নিন</p>
         </div>
       </div>
     </div>

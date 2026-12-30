@@ -140,7 +140,7 @@ export default function DesktopLayout({ children }: Props) {
   }
 
   const roleLabel = isSuperAdmin
-    ? 'সুপার অ্যাডমিন'
+    ? 'অ্যাডমিন'
     : profile?.role === 'admin'
     ? 'অ্যাডমিন'
     : isSalesEntryOnly

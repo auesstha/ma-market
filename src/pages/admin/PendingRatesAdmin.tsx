@@ -141,7 +141,7 @@ export default function PendingRatesAdmin() {
             </svg>
           </button>
           <div className="flex-1">
-            <p className="text-[10px] text-amber-200 uppercase tracking-widest font-semibold">সুপার অ্যাডমিন</p>
+            <p className="text-[10px] text-amber-200 uppercase tracking-widest font-semibold">অ্যাডমিন</p>
             <h1 className="text-lg font-extrabold">রেট বাকি তালিকা</h1>
           </div>
         </div>

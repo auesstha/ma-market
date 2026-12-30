@@ -324,7 +324,7 @@ export default function DocumentCenter() {
       <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700">
         📌 ইমেজ দেখতে ফাইলটি "যে কেউ লিংক দিয়ে দেখতে পাবে" শেয়ার করুন।
         ERP ব্যাকআপে শুধু লিংক সংরক্ষিত হয় — আসল ফাইল নয়।
-        প্রাইভেট ফাইলের জন্য সুপার অ্যাডমিন GOOGLE_API_KEY কনফিগার করুন।
+        প্রাইভেট ফাইলের জন্য GOOGLE_API_KEY কনফিগার করুন।
       </div>
     </div>
   )

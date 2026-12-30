@@ -38,7 +38,7 @@ export default function VersionHistory() {
           </button>
           <div>
             <h1 className="text-lg font-bold">ভার্সন ইতিহাস</h1>
-            <p className="text-xs text-indigo-200">শুধুমাত্র সুপার অ্যাডমিন</p>
+            <p className="text-xs text-indigo-200">শুধুমাত্র অ্যাডমিন</p>
           </div>
         </div>
       </div>

@@ -844,7 +844,7 @@ export default function SmartSalesForm() {
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-400 resize-none" />
             <div className="mt-3 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2.5">
               <p className="text-xs font-semibold text-orange-700">⚠ রেট নির্ধারণ বাকি</p>
-              <p className="text-xs text-orange-500 mt-0.5">এই বিক্রয়ের রেট অ্যাডমিন নির্ধারণ করবেন। সুপার অ্যাডমিন অনুমোদনের পরে চূড়ান্ত হবে।</p>
+              <p className="text-xs text-orange-500 mt-0.5">এই বিক্রয়ের রেট অ্যাডমিন নির্ধারণ করবেন। অনুমোদনের পরে চূড়ান্ত হবে।</p>
             </div>
           </div>
         )}

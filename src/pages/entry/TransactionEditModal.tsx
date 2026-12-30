@@ -186,7 +186,7 @@ export default function TransactionEditModal({ txn, onClose, onSaved }: Props) {
             <input type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)}
               disabled={!isSuperAdmin}
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:bg-gray-50 disabled:text-gray-400" />
-            {!isSuperAdmin && <p className="text-[10px] text-gray-400 mt-0.5">তারিখ পরিবর্তনের জন্য সুপার অ্যাডমিন প্রয়োজন</p>}
+            {!isSuperAdmin && <p className="text-[10px] text-gray-400 mt-0.5">তারিখ পরিবর্তনের জন্য অ্যাডমিন অনুমতি প্রয়োজন</p>}
           </div>
 
           {/* Party */}

@@ -298,7 +298,7 @@ export default function BackupExport() {
             <span className="text-2xl">🔒</span>
             <div>
               <p className="text-sm font-bold text-green-800">ব্যবহারযোগ্য হিসাব ব্যাকআপ</p>
-              <p className="text-xs text-green-600 mt-0.5">শুধুমাত্র সুপার অ্যাডমিন ব্যবহার করতে পারবেন</p>
+              <p className="text-xs text-green-600 mt-0.5">শুধুমাত্র অ্যাডমিন ব্যবহার করতে পারবেন</p>
             </div>
           </div>
         )}

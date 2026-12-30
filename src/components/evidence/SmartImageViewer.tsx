@@ -357,7 +357,7 @@ export default function SmartImageViewer({ images, initialIndex = 0, onClose }: 
               </a>
             </div>
             <p className="text-white/40 text-[10px] mt-4">
-              সমস্যা চলতে থাকলে সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।
+              সমস্যা চলতে থাকলে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।
             </p>
           </div>
         )}

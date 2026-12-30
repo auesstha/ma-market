@@ -353,7 +353,7 @@ export default function BackupCenter() {
       <MobileLayout>
         <div className="flex flex-col items-center justify-center h-64 gap-4 px-6">
           <span className="text-5xl">🔒</span>
-          <p className="text-center font-bold text-gray-700">শুধুমাত্র সুপার অ্যাডমিন এই পৃষ্ঠা ব্যবহার করতে পারবেন</p>
+          <p className="text-center font-bold text-gray-700">শুধুমাত্র অ্যাডমিন এই পৃষ্ঠা ব্যবহার করতে পারবেন</p>
           <button onClick={() => navigate(-1)} className="text-blue-600 text-sm">← ফিরে যান</button>
         </div>
       </MobileLayout>

@@ -99,7 +99,7 @@ export default function LoanForm() {
   if (!isSuperAdmin) return (
     <MobileLayout>
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-sm text-gray-500">শুধুমাত্র সুপার অ্যাডমিন এই পৃষ্ঠা দেখতে পারবেন</p>
+        <p className="text-sm text-gray-500">শুধুমাত্র অ্যাডমিন এই পৃষ্ঠা দেখতে পারবেন</p>
       </div>
     </MobileLayout>
   )

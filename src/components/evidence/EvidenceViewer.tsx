@@ -397,7 +397,7 @@ export default function EvidenceViewer({ module, recordId, txnRef, compact = fal
 
             <p className="text-xs text-gray-400">
               * ছবি দেখতে ফাইলটি "যে কেউ লিংক দিয়ে দেখতে পাবে" শেয়ার করুন।
-              {!isSuperAdmin && ' লিংক পরিবর্তন করতে সুপার অ্যাডমিনের সঙ্গে যোগাযোগ করুন।'}
+              {!isSuperAdmin && ' লিংক পরিবর্তন করতে অ্যাডমিনের সঙ্গে যোগাযোগ করুন।'}
             </p>
           </div>
         )}
